@@ -16,6 +16,7 @@
         <p class="caption"><b>Export Format:</b> Markdown</p>
 
         <button class="submit-btn" @click="download">{{ L.btn_download }}</button>
+        <button class="btn" @click="goto('evaluation')">📊 View Evaluation</button>
         <button class="btn" @click="goto('review')">{{ L.btn_return_edit }}</button>
       </section>
 
