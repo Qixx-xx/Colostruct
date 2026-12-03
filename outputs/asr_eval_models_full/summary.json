@@ -1,0 +1,78 @@
+{
+  "schema_version": "asr_eval_summary/v1",
+  "all_models": {
+    "extra-whisper-distil-large-v3": {
+      "cases": 12,
+      "ref_chars": 4341,
+      "char_edits": 880,
+      "cer": 0.202718267680258,
+      "ref_tokens": 568,
+      "token_edits": 260,
+      "mer": 0.45774647887323944,
+      "expected_terms": 122,
+      "hit_terms": 59,
+      "term_hit": 0.48360655737704916
+    },
+    "extra-whisper-large-v3-turbo": {
+      "cases": 10,
+      "ref_chars": 3632,
+      "char_edits": 599,
+      "cer": 0.16492290748898678,
+      "ref_tokens": 474,
+      "token_edits": 163,
+      "mer": 0.3438818565400844,
+      "expected_terms": 106,
+      "hit_terms": 64,
+      "term_hit": 0.6037735849056604
+    },
+    "extra-whisper-large-v3-turbo-cantonese-yue-english": {
+      "cases": 9,
+      "ref_chars": 3319,
+      "char_edits": 552,
+      "cer": 0.16631515516721904,
+      "ref_tokens": 433,
+      "token_edits": 175,
+      "mer": 0.40415704387990764,
+      "expected_terms": 92,
+      "hit_terms": 46,
+      "term_hit": 0.5
+    },
+    "whisper-large-v3": {
+      "cases": 11,
+      "ref_chars": 3993,
+      "char_edits": 430,
+      "cer": 0.10768845479589281,
+      "ref_tokens": 521,
+      "token_edits": 115,
+      "mer": 0.22072936660268713,
+      "expected_terms": 112,
+      "hit_terms": 92,
+      "term_hit": 0.8214285714285714
+    },
+    "whisper-small-yue": {
+      "cases": 12,
+      "ref_chars": 4341,
+      "char_edits": 1216,
+      "cer": 0.2801197880672656,
+      "ref_tokens": 568,
+      "token_edits": 328,
+      "mer": 0.5774647887323944,
+      "expected_terms": 122,
+      "hit_terms": 48,
+      "term_hit": 0.39344262295081966
+    },
+    "extra-whisper-medium": {
+      "cases": 8,
+      "ref_chars": 2867,
+      "char_edits": 716,
+      "cer": 0.2497384025113359,
+      "ref_tokens": 375,
+      "token_edits": 169,
+      "mer": 0.45066666666666666,
+      "expected_terms": 83,
+      "hit_terms": 48,
+      "term_hit": 0.5783132530120482
+    }
+  },
+  "privacy": "aggregate only"
+}
