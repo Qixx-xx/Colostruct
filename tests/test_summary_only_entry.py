@@ -48,7 +48,7 @@ class SummaryOnlyEntryTests(unittest.TestCase):
                 "micro_segments": 19,
             },
         )
-        self.assertEqual(result["payload_sha256"], "da6e8b1cd18c14e9b62a9a2d95e42ec6e5d8e4468eb4a9aad2e4e5d29d1794a6")
+        self.assertEqual(result["payload_sha256"], "42ac0207755b7e57b9026467c46131248cbe06b5bd68c9097b35601e8a9c9d8b")
         self.assertEqual(result["planned_model_calls"], 0)
         self.assertEqual(
             result["modules_not_run"], ["asr", "pass_a", "pass_b", "audit"]

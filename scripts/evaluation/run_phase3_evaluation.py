@@ -16,9 +16,11 @@ from pathlib import Path
 from typing import Any
 
 try:  # script-mode import
+    from summary_quality import EXPECTED
     from summary_quality import evaluate_paths as evaluate_summary_v2_quality
     from summary_quality_gate import evaluate_paths as evaluate_v2_gates
 except ImportError:  # package/test import
+    from .summary_quality import EXPECTED
     from .summary_quality import evaluate_paths as evaluate_summary_v2_quality
     from .summary_quality_gate import evaluate_paths as evaluate_v2_gates
 
@@ -771,7 +773,7 @@ def eval_quality_gate(workspace: Path) -> dict[str, Any]:
     for name, path in candidates.items():
         if not path.exists() or not source.exists():
             continue
-        result = evaluate_v2_gates(path, source)
+        result = evaluate_v2_gates(path, source, expected_facts=EXPECTED)
         runs.append({"run": name, "result": result})
     if not runs:
         return {

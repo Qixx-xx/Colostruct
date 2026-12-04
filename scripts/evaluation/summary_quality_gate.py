@@ -12,9 +12,9 @@ from pathlib import Path
 from typing import Any
 
 try:  # script-mode import
-    from summary_quality import ASR_MARKERS, EXPECTED, measurement_objects
+    from summary_quality import ASR_MARKERS, measurement_objects
 except ImportError:  # package/test import
-    from .summary_quality import ASR_MARKERS, EXPECTED, measurement_objects
+    from .summary_quality import ASR_MARKERS, measurement_objects
 
 GATE_VERSION = "task17c-quality-gate/1.0"
 STATUSES = {"PASS", "WARNING", "BLOCKED", "NOT_EVALUABLE"}
@@ -157,7 +157,9 @@ def _required_missing(response: dict, source: dict) -> list[str]:
     return missing
 
 
-def _facts_missing(response: dict) -> list[dict]:
+def _facts_missing(response: dict, expected_facts: dict | None = None) -> list[dict]:
+    if not expected_facts:
+        return []
     secs = _section_map(response)
     macro = (secs.get("Macroscopic Findings") or {}).get("body", "")
     micro = (secs.get("Microscopic Findings") or {}).get("body", "")
@@ -165,13 +167,13 @@ def _facts_missing(response: dict) -> list[dict]:
     macro_facts = measurement_objects(macro)
     micro_facts = measurement_objects(micro)
     missing = []
-    for expected in EXPECTED["macro"]:
+    for expected in expected_facts.get("macro", []):
         if not any(f["value"] == expected["value"] and f["object"] == expected["object"] for f in macro_facts):
             missing.append({"section": "Macroscopic Findings", **expected})
-    for expected in EXPECTED["micro"]:
+    for expected in expected_facts.get("micro", []):
         if not any(f["value"] == expected["value"] and f["object"] == expected["object"] for f in micro_facts):
             missing.append({"section": "Microscopic Findings", **expected})
-    for expected in EXPECTED["integrated"]:
+    for expected in expected_facts.get("integrated", []):
         if not any(f["value"] == expected["value"] and f["object"] == expected["object"] for f in measurement_objects(integrated)):
             missing.append({"section": "Integrated Diagnosis / Conclusion", **expected})
     return missing
@@ -320,17 +322,28 @@ def run_summary_quality_gates(
         )
         results.append(r); not_eval.append(r)
 
-    # W1 key facts
-    missing = _facts_missing(response)
-    r = gate(
-        "W1",
-        "warning",
-        "PASS" if not missing else "WARNING",
-        "Configured key facts present" if not missing else "Configured key facts are missing from required sections",
-        evidence=missing,
-        reason=None if not missing else "Key-fact omission is a quality warning, not a medical conclusion.",
-    )
-    results.append(r); warnings.extend([r] if missing else [])
+    # W1 key facts: only when a case-specific expected-facts profile is
+    # supplied.  A generic gate must not invent 36800 facts for other cases.
+    if not expected_facts:
+        r = gate(
+            "W1",
+            "warning",
+            "NOT_EVALUABLE",
+            "No case-specific expected facts supplied; key-fact retention not evaluated",
+            reason="Provide expected_facts for the current case; do not reuse another case's facts.",
+        )
+        results.append(r); not_eval.append(r)
+    else:
+        missing = _facts_missing(response, expected_facts)
+        r = gate(
+            "W1",
+            "warning",
+            "PASS" if not missing else "WARNING",
+            "Configured key facts present" if not missing else "Configured key facts are missing from required sections",
+            evidence=missing,
+            reason=None if not missing else "Key-fact omission is a quality warning, not a medical conclusion.",
+        )
+        results.append(r); warnings.extend([r] if missing else [])
 
     # W2 measurement object / candidate risk
     macro = (_section_map(response).get("Macroscopic Findings") or {}).get("body", "")
@@ -446,11 +459,18 @@ def run_summary_quality_gates(
     }
 
 
-def evaluate_paths(response_path: Path, source_path: Path, upstream_path: Path | None = None) -> dict:
+def evaluate_paths(
+    response_path: Path,
+    source_path: Path,
+    upstream_path: Path | None = None,
+    expected_facts: dict | None = None,
+) -> dict:
     response = json.loads(response_path.read_text(encoding="utf-8"))
     source = json.loads(source_path.read_text(encoding="utf-8"))
     upstream = json.loads(upstream_path.read_text(encoding="utf-8")) if upstream_path and upstream_path.exists() else None
-    return run_summary_quality_gates(response, source, upstream=upstream)
+    return run_summary_quality_gates(
+        response, source, upstream=upstream, expected_facts=expected_facts
+    )
 
 
 if __name__ == "__main__":
@@ -460,9 +480,11 @@ if __name__ == "__main__":
     parser.add_argument("response", type=Path)
     parser.add_argument("source", type=Path)
     parser.add_argument("--upstream", type=Path)
+    parser.add_argument("--expected", type=Path, help="case-specific expected-facts JSON")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    result = evaluate_paths(args.response, args.source, args.upstream)
+    expected = json.loads(args.expected.read_text(encoding="utf-8")) if args.expected else None
+    result = evaluate_paths(args.response, args.source, args.upstream, expected_facts=expected)
     text = json.dumps(result, ensure_ascii=False, indent=2)
     if args.out:
         args.out.write_text(text, encoding="utf-8")

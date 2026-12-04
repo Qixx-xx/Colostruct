@@ -7,6 +7,7 @@ import os
 import unittest
 from pathlib import Path
 
+from scripts.evaluation.summary_quality import EXPECTED
 from scripts.evaluation.summary_quality_gate import run_summary_quality_gates
 
 WS = Path(os.environ.get("COLOSTRUCT_PHASE3_WORKSPACE", ".")).resolve()
@@ -147,12 +148,18 @@ class GateTests(unittest.TestCase):
         result = run_summary_quality_gates(response, make_source(), upstream=upstream)
         self.assertEqual(_status(result, "H8U"), "BLOCKED")
 
+    def test_w1_is_not_evaluated_without_case_expected_facts(self):
+        result = run_summary_quality_gates(make_response(), make_source())
+        self.assertEqual(_status(result, "W1"), "NOT_EVALUABLE")
+
     def test_6_9_warning_and_no_auto_correction(self):
         response = make_response()
         response["sections"][0]["body"] = response["sections"][0]["body"].replace("6.9 cm", "6.0 cm")
         response["macroscopic_findings"]["body"] = response["sections"][0]["body"]
         before = json.dumps(response, sort_keys=True)
-        result = run_summary_quality_gates(response, make_source())
+        result = run_summary_quality_gates(
+            response, make_source(), expected_facts=EXPECTED
+        )
         self.assertEqual(result["overall_status"], "WARNING")
         self.assertEqual(_status(result, "W1"), "WARNING")
         self.assertEqual(json.dumps(response, sort_keys=True), before)
@@ -202,6 +209,7 @@ class GateTests(unittest.TestCase):
         result = run_summary_quality_gates(
             json.loads((WS / "colostruct_phase3_task17a_36800_summary_v2_only" / "summary_only_response.json").read_text(encoding="utf-8")),
             json.loads((WS / "colostruct_phase2b_36800" / "api_response_final.json").read_text(encoding="utf-8")),
+            expected_facts=EXPECTED,
         )
         self.assertEqual(result["overall_status"], "WARNING")
         self.assertEqual(result["checked_items"]["blocked"], 0)

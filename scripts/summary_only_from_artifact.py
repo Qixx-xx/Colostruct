@@ -134,12 +134,8 @@ def _write_failure_artifacts(
         pass
 
 
-DEFAULT_INPUT = Path(
-    r"C:\Users\ASUS\OneDrive\Desktop\DSH工作区\colostruct_phase2b_36800\api_response_final.json"
-)
-DEFAULT_MANIFEST = Path(
-    r"C:\Users\ASUS\OneDrive\Desktop\DSH工作区\colostruct_phase2b_36800\summary_only_input_manifest.json"
-)
+DEFAULT_INPUT = REPO / "tests" / "fixtures" / "summary_only" / "api_response_final.json"
+DEFAULT_MANIFEST = REPO / "tests" / "fixtures" / "summary_only" / "summary_only_input_manifest.json"
 
 
 def build_summary_payload(api: dict[str, Any]) -> dict[str, Any]:
