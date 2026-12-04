@@ -1,5 +1,5 @@
 <template>
-  <SummaryQualityPanel />
+  <LLMEvaluationPanel />
 
   <div v-if="loading" class="eval-page">
     <p class="info-box">Loading precomputed evaluation...</p>
@@ -237,7 +237,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { goto } from '../store.js'
-import SummaryQualityPanel from './SummaryQualityPanel.vue'
+import LLMEvaluationPanel from './LLMEvaluationPanel.vue'
 
 const loading = ref(true)
 const error = ref('')
