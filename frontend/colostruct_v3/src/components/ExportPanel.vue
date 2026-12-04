@@ -32,6 +32,18 @@
       </section>
     </div>
 
+    <!-- 明确的下一步：评估页 -->
+    <section class="next-step">
+      <div>
+        <div class="next-kicker">NEXT STEP</div>
+        <h3>Compare this draft with the sample report</h3>
+        <p>查看 ASR / 15 字段 / 报告对比，导出评测 JSON 或 CSV。</p>
+      </div>
+      <button class="next-btn" @click="goto('evaluation')">
+        Continue to Evaluation →
+      </button>
+    </section>
+
     <p class="info-box">{{ L.export_note }}</p>
   </div>
 </template>
@@ -106,5 +118,59 @@ function download() {
   background: #ffffff;
   border: 1px solid #eeeeee;
   border-radius: 6px;
+}
+
+.next-step {
+  margin-top: 18px;
+  padding: 18px 20px;
+  border: 1px solid #cfe3f7;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f5faff, #ffffff 65%);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+}
+
+.next-kicker {
+  color: #1e88e5;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.next-step h3 {
+  margin: 4px 0 4px;
+  color: #263238;
+  font-size: 1rem;
+}
+
+.next-step p {
+  margin: 0;
+  color: #607d8b;
+  font-size: 12px;
+}
+
+.next-btn {
+  flex: 0 0 auto;
+  border: none;
+  border-radius: 8px;
+  background: #1e88e5;
+  color: #ffffff;
+  padding: 12px 17px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.next-btn:hover {
+  background: #1565c0;
+}
+
+@media (max-width: 700px) {
+  .next-step {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 </style>
