@@ -39,6 +39,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import sys
 import tempfile
 import threading
 import time
@@ -49,11 +50,41 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field
+
+from core.ehr import EHRAdapter, EHRConfig, EHRNotConfigured
+from core.ehr.client import EHRClientError
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 
 # Load local configuration before anything from core/ reads the environment.
 load_dotenv(PROJECT_ROOT / ".env")
+
+
+def _configure_windows_cuda_dlls() -> None:
+    """Make pip-installed NVIDIA DLLs visible to a bare ``python api.py``.
+
+    conda shells often have these directories on PATH; a Windows shortcut or
+    service does not. Adding the site-packages/nvidia directories avoids the
+    ``cublas64_12.dll is not found`` error for faster-whisper/CT2.
+    """
+    if os.name != "nt":
+        return
+    nvidia = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"
+    for sub in ("cublas/bin", "cudnn/bin", "cuda_runtime/bin", "cufft/bin"):
+        directory = nvidia / sub
+        if not directory.is_dir():
+            continue
+        try:
+            os.add_dll_directory(str(directory))
+        except (AttributeError, OSError):
+            pass
+        current = os.environ.get("PATH", "")
+        if str(directory) not in current:
+            os.environ["PATH"] = str(directory) + os.pathsep + current
+
+
+_configure_windows_cuda_dlls()
 
 # core.pipeline resolves a relative STORAGE_DIR against the process CWD. Anchor
 # it to the repository so ``uvicorn api:app`` behaves the same from any folder.
@@ -163,8 +194,13 @@ def _get_engine() -> Any:
         logger.info(
             "building ASR engine | backend=%s model=%s device=%s",
             os.environ.get("COLOSTRUCT_ASR_BACKEND", "faster-whisper"),
-            os.environ.get("WHISPER_MODEL_PATH")
-            or os.environ.get("WHISPER_MODEL_ID", "<default>"),
+            (
+                os.environ.get("ASR_MODEL")
+                if (os.environ.get("COLOSTRUCT_ASR_BACKEND") or "").lower()
+                not in {"hf", "huggingface", "transformers"}
+                else os.environ.get("WHISPER_MODEL_PATH")
+                or os.environ.get("WHISPER_MODEL_ID", "<default>")
+            ),
             os.environ.get("WHISPER_DEVICE") or os.environ.get("ASR_DEVICE", "cpu"),
         )
         _ASR_ENGINE = _build_real_asr_engine()
@@ -232,11 +268,78 @@ def _run_transcription(engine: Any, path: Path, case: str) -> dict:
 @app.get("/api/health")
 def health() -> dict:
     """Lightweight liveness probe; never loads a model."""
+    backend = (os.environ.get("COLOSTRUCT_ASR_BACKEND") or "faster-whisper").strip().lower()
+    if backend in {"hf", "huggingface", "transformers"}:
+        asr_model = os.environ.get("WHISPER_MODEL_PATH") or os.environ.get("WHISPER_MODEL_ID")
+    else:
+        asr_model = os.environ.get("ASR_MODEL")
     return {
         "status": "ok",
         "time": time.strftime("%Y-%m-%d %H:%M:%S"),
         "storage_audio_dir": str(_pipeline_audio_dir()),
+        "asr_backend": backend,
+        "asr_model": asr_model,
+        "asr_word_timestamps": (os.environ.get("ASR_WORD_TIMESTAMPS") or "0").strip().lower()
+        in {"1", "true", "yes", "on"},
+        "asr_vad_filter": (os.environ.get("ASR_VAD_FILTER") or "1").strip().lower()
+        in {"1", "true", "yes", "on"},
     }
+
+
+class EHREnvelope(BaseModel):
+    case_id: str = Field(min_length=1)
+    payload: dict[str, Any]
+    patient_id: str | None = None
+    accession: str | None = None
+    specimen_id: str | None = None
+
+
+@app.get("/api/ehr/health")
+def ehr_health() -> dict[str, Any]:
+    return EHRAdapter(EHRConfig.from_env()).health()
+
+
+@app.get("/api/ehr/orders")
+def ehr_orders(patient_id: str | None = None, status: str = "active") -> dict[str, Any]:
+    try:
+        return EHRAdapter(EHRConfig.from_env()).fetch_orders(
+            patient_id=patient_id, status=status
+        )
+    except EHRNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except EHRClientError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/ehr/preview")
+def ehr_preview(body: EHREnvelope) -> dict[str, Any]:
+    """Build a FHIR R4 preview; never writes to the EHR."""
+    return EHRAdapter(EHRConfig.from_env()).preview(
+        case_id=body.case_id,
+        payload=body.payload,
+        patient_id=body.patient_id,
+        accession=body.accession,
+        specimen_id=body.specimen_id,
+    )
+
+
+@app.post("/api/ehr/export")
+def ehr_export(body: EHREnvelope) -> dict[str, Any]:
+    """Export a preliminary draft if explicitly enabled; otherwise dry-run."""
+    try:
+        return EHRAdapter(EHRConfig.from_env()).export_draft(
+            case_id=body.case_id,
+            payload=body.payload,
+            patient_id=body.patient_id,
+            accession=body.accession,
+            specimen_id=body.specimen_id,
+        )
+    except EHRNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except EHRClientError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/storage/audio/{case_dir}/{filename}")

@@ -11,6 +11,7 @@ faster-whisper.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import math
 import os
@@ -38,6 +39,9 @@ DEFAULT_MODEL_REVISION = "bde975727e573bb92d4c4ee3c05a29a0f79fb195"
 DEFAULT_LANGUAGE = "zh"
 DEFAULT_CHUNK_SECONDS = 10.0
 MAX_NEW_TOKENS = 444
+MIN_NEW_TOKENS = 64
+MAX_TARGET_TOKENS = 448
+MAX_PROMPT_NEW_TOKENS = 229
 SAMPLE_RATE = 16_000
 TIMESTAMP_PRECISION_SECONDS = 0.02
 TIMESTAMP_EPSILON_SECONDS = 1e-6
@@ -501,8 +505,10 @@ class HFWhisperBackend:
         self._loaded = False
         self._effective_language = language
         self._effective_device = self.device
+        self._initial_prompt: str | None = None
 
     def _provenance(self) -> dict[str, Any]:
+        prompt = self._initial_prompt or ""
         return {
             "backend": "transformers_whisper",
             "model_id": self.model_path,
@@ -511,13 +517,29 @@ class HFWhisperBackend:
             "transformers_version": _package_version("transformers"),
             "torch_version": _package_version("torch"),
             "chunk_length_s": self.chunk_length_s,
+            "initial_prompt_sha256": (
+                hashlib.sha256(prompt.encode("utf-8")).hexdigest() if prompt else None
+            ),
+            "initial_prompt_chars": len(prompt),
         }
+
+    def _get_prompt_ids(self) -> Any | None:
+        """Return prompt ids on the model device, or None without a prompt."""
+        if not self._initial_prompt or self._processor is None:
+            return None
+        ids = self._processor.get_prompt_ids(self._initial_prompt, return_tensors="pt")
+        if hasattr(ids, "to"):
+            return ids.to(self._effective_device)
+        if self._torch is not None:
+            return self._torch.as_tensor(ids, device=self._effective_device)
+        raise InferenceError("prompt ids require torch when no .to() is available")
 
     def load(self, config: ASRConfig) -> None:
         """Load the processor/model once and resolve device/language."""
         if self._loaded:
             return
 
+        self._initial_prompt = (config.initial_prompt or "").strip() or None
         self._effective_language = _resolve_language(config.language, self.language)
         requested_device = config.device or self.device
         if requested_device not in {"cpu", "cuda"}:
@@ -608,6 +630,25 @@ class HFWhisperBackend:
                 "return_timestamps": True,
                 "max_new_tokens": MAX_NEW_TOKENS,
             }
+            prompt_ids = self._get_prompt_ids()
+            if prompt_ids is not None:
+                prompt_length = (
+                    int(prompt_ids.shape[-1])
+                    if hasattr(prompt_ids, "shape")
+                    else len(prompt_ids)
+                )
+                # Whisper's decoder is limited to MAX_TARGET_TOKENS including
+                # the prompt and generated tokens. Leave room for the
+                # timestamp/eot specials.
+                generate_kwargs["max_new_tokens"] = max(
+                    MIN_NEW_TOKENS,
+                    min(
+                        MAX_NEW_TOKENS,
+                        MAX_PROMPT_NEW_TOKENS,
+                        MAX_TARGET_TOKENS - prompt_length - 8,
+                    ),
+                )
+                generate_kwargs["prompt_ids"] = prompt_ids
             attention_mask = getattr(inputs, "attention_mask", None)
             if attention_mask is None:
                 attention_mask = self._torch.ones(
@@ -698,18 +739,25 @@ class HFWhisperBackend:
         """Decode, transcribe in fixed non-overlapping windows, return raw segments."""
         if not self._loaded:
             self.load(config)
+        self._initial_prompt = (config.initial_prompt or "").strip() or None
 
         pcm, audio_format, duration = _decode_audio_16k_mono(audio_path)
         chunk_samples = max(1, int(round(self.chunk_length_s * SAMPLE_RATE)))
         all_segments: list[dict[str, Any]] = []
         all_normalizations: list[dict[str, Any]] = []
         leaf_counter = [0]
+        prompt = self._initial_prompt
+        prompt_scope = (os.environ.get("WHISPER_HOTWORDS_SCOPE") or "all").strip().lower()
 
-        for start_sample, end_sample in _transcription_window_ranges(
-            len(pcm),
-            chunk_samples,
-            int(2 * self.min_chunk_s * SAMPLE_RATE),
+        for window_index, (start_sample, end_sample) in enumerate(
+            _transcription_window_ranges(
+                len(pcm),
+                chunk_samples,
+                int(2 * self.min_chunk_s * SAMPLE_RATE),
+            )
         ):
+            if window_index > 0 and prompt_scope == "first":
+                self._initial_prompt = None
             chunk = pcm[start_sample:end_sample]
             if len(chunk) == 0:
                 continue
@@ -728,6 +776,7 @@ class HFWhisperBackend:
                 all_segments.append(segment)
             all_normalizations.extend(parsed.normalizations)
 
+        self._initial_prompt = prompt
         metadata = self._provenance()
         metadata["timestamp_normalization_enabled"] = self.normalize_final_chunk_end
         metadata["timestamp_normalizations"] = all_normalizations

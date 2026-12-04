@@ -260,6 +260,66 @@ def process_case(
     }
 
 
+def _resolve_hotword_prompt(language: str) -> str | None:
+    """Resolve the optional A5 hotword prompt from env + A1 lexicon."""
+    explicit = (os.environ.get("WHISPER_INITIAL_PROMPT") or "").strip()
+    if explicit:
+        logger.info("using explicit ASR initial_prompt | chars=%d", len(explicit))
+        return explicit
+
+    enabled = (os.environ.get("WHISPER_HOTWORDS") or "0").strip().lower() in {
+        "1", "true", "yes", "on",
+    }
+    if not enabled:
+        return None
+
+    from .hotwords import build_hotword_prompt
+
+    project_root = Path(__file__).resolve().parents[1]
+    path_setting = (
+        os.environ.get("WHISPER_HOTWORDS_PATH") or "data/HOTWORDS.csv"
+    ).strip()
+    lexicon_path = Path(path_setting)
+    if not lexicon_path.is_absolute():
+        lexicon_path = project_root / lexicon_path
+    category = (
+        os.environ.get("WHISPER_HOTWORDS_CATEGORY") or "结直肠病理"
+    ).strip()
+    try:
+        max_chars = int(os.environ.get("WHISPER_HOTWORDS_MAX_CHARS") or "750")
+    except ValueError:
+        max_chars = 750
+    try:
+        prompt = build_hotword_prompt(
+            lexicon_path,
+            language=language or "en",
+            category=category,
+            max_chars=max_chars,
+        )
+    except Exception as exc:  # missing/invalid lexicon must not block ASR
+        logger.warning("hotword prompt unavailable: %s", exc)
+        return None
+    if prompt:
+        logger.info(
+            "hotword prompt ready | chars=%d category=%s", len(prompt), category
+        )
+    return prompt or None
+
+
+def _env_bool(name: str, default: bool = False) -> bool:
+    value = os.environ.get(name)
+    if value is None or not value.strip():
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, str(default)))
+    except ValueError:
+        return default
+
+
 def _build_real_asr_engine() -> Any:
     """Build the configured real ASR engine.
 
@@ -285,6 +345,7 @@ def _build_real_asr_engine() -> Any:
     language = (
         os.environ.get("WHISPER_LANGUAGE") or os.environ.get("ASR_LANGUAGE") or ""
     ).strip() or None
+    initial_prompt = _resolve_hotword_prompt(language or "en")
 
     if backend_name in {"hf", "huggingface", "transformers"}:
         from .asr import ASRConfig, ASREngine
@@ -312,7 +373,11 @@ def _build_real_asr_engine() -> Any:
             local_files_only=local_only,
         )
         return ASREngine(
-            ASRConfig(device=device, language=language or "en"),
+            ASRConfig(
+                device=device,
+                language=language or "en",
+                initial_prompt=initial_prompt,
+            ),
             backend=backend,
         )
 
@@ -324,6 +389,10 @@ def _build_real_asr_engine() -> Any:
             device=device,
             compute_type=os.environ.get("ASR_COMPUTE_TYPE", "int8"),
             language=language,
+            initial_prompt=initial_prompt,
+            beam_size=_env_int("ASR_BEAM_SIZE", 5),
+            vad_filter=_env_bool("ASR_VAD_FILTER", True),
+            word_timestamps=_env_bool("ASR_WORD_TIMESTAMPS", False),
         )
     )
 
