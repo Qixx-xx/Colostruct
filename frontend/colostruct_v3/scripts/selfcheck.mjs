@@ -28,6 +28,11 @@ import {
   timelineDuration,
 } from '../src/transcript.js'
 import { buildMarkdown, buildPreviewHtml, getFieldValue } from '../src/export.js'
+import {
+  isSummaryV2,
+  summaryNarrativeSections,
+  summaryStructuredFields,
+} from '../src/summary.js'
 import { resolveAudioUrl } from '../src/media.js'
 import { FIELD_LABELS, MSG_MAPPING, displayMessage } from '../src/labels.js'
 import demo from '../src/dev/demoPayload.json' with { type: 'json' }
@@ -158,10 +163,55 @@ check('黄金用例：逐字符比对完整 Markdown 输出', () => {
     '\n' +
     '### Micro\n' +
     '*[Not Uploaded]*\n' +
+    '\n' +
+    '## 🧾 Summary Report\n' +
+    '\n' +
+    '*Summary report was not requested for this case.*\n' +
     '\n'
 
   const actual = buildMarkdown(oneFieldPayload, {}, 'MACRO TEXT', '')
   assert.equal(actual, expected)
+})
+
+check('summary_report 成功时导出章节和来源', () => {
+  const payload = {
+    diagnosis: { status: 'success', data: { fields: {}, override_logs: [], has_block: false } },
+    macro: { status: 'not_uploaded', data: null },
+    micro: { status: 'not_uploaded', data: null },
+    summary_report: {
+      status: 'success',
+      data: {
+        title: 'Summary title',
+        sections: [
+          {
+            heading: 'Case Summary',
+            body: 'Summary body',
+            source_segment_ids: ['seg-001'],
+            uncertainty: 'Needs review',
+          },
+        ],
+        missing_information: ['missing item'],
+        conflicts: [],
+      },
+    },
+  }
+  const md = buildMarkdown(payload, {}, '', '')
+  assert.ok(md.includes('## 🧾 Summary Report'))
+  assert.ok(md.includes('Summary title'))
+  assert.ok(md.includes('Sources: seg-001'))
+  assert.ok(md.includes('missing item'))
+})
+
+check('summary_report 失败时不伪造章节', () => {
+  const payload = {
+    diagnosis: { status: 'success', data: { fields: {}, override_logs: [], has_block: false } },
+    macro: { status: 'not_uploaded', data: null },
+    micro: { status: 'not_uploaded', data: null },
+    summary_report: { status: 'failed', data: null, error: 'timeout' },
+  }
+  const md = buildMarkdown(payload, {}, '', '')
+  assert.ok(md.includes('Summary report generation failed.'))
+  assert.ok(!md.includes('Summary title'))
 })
 
 check('15 个字段标签全部出现在导出结果里', () => {
@@ -186,6 +236,143 @@ check('服务失败时导出 [Error: ...] 而不是崩掉', () => {
   const md = buildMarkdown(failedPayload, {}, '', '')
   assert.ok(md.includes('*[Error: AI service temporarily unavailable. Please retry this section.]*'))
   assert.equal(md.match(/\[Error:/g).length, 3)
+})
+
+console.log('\n[4b] Summary v2 adapters / export / v1 isolation')
+
+function makeV2Report({ includeCase = false } = {}) {
+  const keys = Object.keys(FIELD_LABELS)
+  const fields = Object.fromEntries(
+    keys.map((key, i) => [
+      key,
+      {
+        value: i === 0 ? 'sigmoid colon' : i === 1 ? null : `value-${key}`,
+        status: i === 0 ? 'populated' : i === 1 ? 'absent' : 'flagged',
+        evidence: i === 0 ? [{ segment_id: 'diagnosis:seg-001', quote: 'sigmoid colon' }] : [],
+        validation_msg: i === 2 ? 'needs review' : null,
+      },
+    ]),
+  )
+  const section = (heading, body, ids) => ({ heading, body, source_segment_ids: ids, field_keys: [], uncertainty: null })
+  return {
+    schema_version: 'generated_report/v2',
+    title: 'V2 report',
+    structured_diagnosis: { fields, provenance: 'deterministic_audited_extraction' },
+    macroscopic_findings: section('Macroscopic Findings', 'Macro model body', ['macro:seg-001']),
+    microscopic_findings: section('Microscopic Findings', 'Micro fallback body', ['micro:seg-001']),
+    integrated_diagnosis: section('Integrated Diagnosis / Conclusion', 'Integrated body', ['diagnosis:seg-001']),
+    case_summary: includeCase ? section('Case Summary', 'Case body', ['diagnosis:seg-001']) : null,
+    section_provenance: {
+      'Macroscopic Findings': 'generated_by_model',
+      'Microscopic Findings': 'source_text_fallback',
+      'Integrated Diagnosis / Conclusion': 'generated_by_model',
+      ...(includeCase ? { 'Case Summary': 'generated_by_model' } : {}),
+    },
+    sections: [],
+    missing_information: ['grade'],
+    conflicts: ['source conflict'],
+  }
+}
+
+check('v2 adapter exposes 15 canonical fields and statuses', () => {
+  const data = makeV2Report()
+  assert.equal(isSummaryV2(data), true)
+  assert.equal(summaryStructuredFields(data).length, 15)
+  assert.equal(summaryStructuredFields(data)[0].status, 'populated')
+  assert.equal(summaryStructuredFields(data)[1].status, 'absent')
+  assert.equal(summaryNarrativeSections(data).length, 3)
+})
+
+check('optional Case Summary is absent when null', () => {
+  const data = makeV2Report()
+  assert.equal(data.case_summary, null)
+  const md = buildMarkdown({
+    diagnosis: { status: 'success', data: { fields: {}, override_logs: [], has_block: false } },
+    macro: { status: 'not_uploaded', data: null },
+    micro: { status: 'not_uploaded', data: null },
+    summary_report: { status: 'success', data },
+  }, {}, '', '')
+  assert.ok(!md.includes('### Case Summary'))
+  assert.ok(md.includes('### Macroscopic Findings'))
+  assert.ok(md.includes('### Microscopic Findings'))
+  assert.ok(md.includes('### Integrated Diagnosis / Conclusion'))
+})
+
+check('v2 Markdown exports all 15 fields and statuses', () => {
+  const data = makeV2Report()
+  const md = buildMarkdown({
+    diagnosis: { status: 'success', data: { fields: {}, override_logs: [], has_block: false } },
+    macro: { status: 'not_uploaded', data: null },
+    micro: { status: 'not_uploaded', data: null },
+    summary_report: { status: 'success', data },
+  }, {}, '', '')
+  assert.ok(md.includes('Structured Diagnosis'))
+  for (const label of Object.values(FIELD_LABELS)) {
+    assert.ok(md.includes(`#### ${label}\n`), `缺少 v2 字段标签: ${label}`)
+  }
+  assert.ok(md.includes('Absent / not mentioned'))
+  assert.ok(md.includes('Flagged / uncertain'))
+  assert.ok(md.includes('[Not Mentioned]'))
+  assert.ok(md.includes('Missing information'))
+  assert.ok(md.includes('grade'))
+  assert.ok(md.includes('source conflict'))
+})
+
+check('v2 fallback is explicitly marked', () => {
+  const data = makeV2Report()
+  const md = buildMarkdown({
+    diagnosis: { status: 'success', data: { fields: {}, override_logs: [], has_block: false } },
+    macro: { status: 'not_uploaded', data: null },
+    micro: { status: 'not_uploaded', data: null },
+    summary_report: { status: 'success', data },
+  }, {}, '', '')
+  assert.ok(md.includes('Source-text fallback (not a model summary)'))
+  assert.ok(md.includes('Microscopic Findings'))
+})
+
+check('v2 optional Case Summary appears when present', () => {
+  const data = makeV2Report({ includeCase: true })
+  assert.equal(summaryNarrativeSections(data).length, 4)
+  const md = buildMarkdown({
+    diagnosis: { status: 'success', data: { fields: {}, override_logs: [], has_block: false } },
+    macro: { status: 'not_uploaded', data: null },
+    micro: { status: 'not_uploaded', data: null },
+    summary_report: { status: 'success', data },
+  }, {}, '', '')
+  assert.ok(md.includes('### Case Summary'))
+})
+
+check('v1 report is not rendered as v2 and keeps sections path', () => {
+  const v1 = {
+    schema_version: 'generated_report/v1',
+    title: 'V1 report',
+    sections: [{ heading: 'Case Summary', body: 'legacy body', source_segment_ids: ['seg-001'] }],
+    missing_information: [],
+    conflicts: [],
+  }
+  assert.equal(isSummaryV2(v1), false)
+  const md = buildMarkdown({
+    diagnosis: { status: 'success', data: { fields: {}, override_logs: [], has_block: false } },
+    macro: { status: 'not_uploaded', data: null },
+    micro: { status: 'not_uploaded', data: null },
+    summary_report: { status: 'success', data: v1 },
+  }, {}, '', '')
+  assert.ok(md.includes('### Case Summary'))
+  assert.ok(!md.includes('Structured Diagnosis'))
+  assert.ok(!md.includes('Summary v2'))
+})
+
+check('v2 HTML escapes structured values', () => {
+  const data = makeV2Report()
+  data.structured_diagnosis.fields.tumour_site.value = '<img src=x onerror=alert(1)>'
+  const html = buildPreviewHtml({
+    diagnosis: { status: 'success', data: { fields: {}, override_logs: [], has_block: false } },
+    macro: { status: 'not_uploaded', data: null },
+    micro: { status: 'not_uploaded', data: null },
+    summary_report: { status: 'success', data },
+  }, {}, '', '')
+  assert.ok(!html.includes('<img'))
+  assert.ok(html.includes('&lt;img'))
 })
 
 console.log('\n[5] buildPreviewHtml  (export_panel.py:83-116)')

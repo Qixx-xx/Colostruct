@@ -49,6 +49,7 @@ Content-Type: multipart/form-data
 | `diag_audio` | File | 三选一及以上 | 诊断录音，提取 15 个结构化字段 |
 | `macro_audio` | File | 三选一及以上 | 大体描述录音，转文本 |
 | `micro_audio` | File | 三选一及以上 | 镜下描述录音，转文本 |
+| `generate_summary` | bool | 否 | 可选；为 `true` 时额外生成总结性报告 |
 
 - 至少一个字段非空，否则请返回 `400`。
 - 文件格式：`.mp3` / `.wma` / `.wav`（前端 `accept` 已放开这三种）。
@@ -68,15 +69,126 @@ curl -X POST http://127.0.0.1:8000/api/process \
 
 ## 3. 响应
 
-`200 OK`，`application/json`。**最外层必须是这三个 key**：
+`200 OK`，`application/json`。**最外层必须包含 `diagnosis`，并保留以下模块 key**：
 
 ```json
 {
   "diagnosis": { "status": "success", "data": { ...模块 payload... } },
   "macro":     { "status": "not_uploaded", "data": null },
-  "micro":     { "status": "failed", "data": null }
+  "micro":     { "status": "failed", "data": null },
+  "summary_report": {
+    "status": "not_requested",
+    "data": null,
+    "error": null
+  }
 }
 ```
+
+`summary_report` 是新增的可选独立模块；它不改变原来的
+`diagnosis` / `macro` / `micro` 结构。其状态为：
+
+| 值 | 含义 |
+|---|---|
+| `success` | 已生成并通过 Schema/引用校验，`data` 是总结报告 |
+| `failed` | 生成失败；原有 diagnosis 等结果仍保留 |
+| `not_requested` | 请求未携带 `generate_summary=true` |
+
+### 3.1.1 `summary_report.data`
+
+当前运行时是 `generated_report/v2`。成功时：
+
+```json
+{
+  "schema_version": "generated_report/v2",
+  "title": "Summary title",
+  "structured_diagnosis": {
+    "fields": {
+      "tumour_site": {
+        "value": "sigmoid",
+        "status": "populated",
+        "evidence": [{ "segment_id": "seg-001", "quote": "sigmoid" }],
+        "validation_msg": null
+      }
+    },
+    "missing_information": [],
+    "conflicts": [],
+    "provenance": "deterministic_audited_extraction"
+  },
+  "macroscopic_findings": {
+    "heading": "Macroscopic Findings",
+    "body": "...",
+    "source_segment_ids": ["macro:seg-001"],
+    "uncertainty": null
+  },
+  "microscopic_findings": {
+    "heading": "Microscopic Findings",
+    "body": "...",
+    "source_segment_ids": ["micro:seg-001"],
+    "uncertainty": null
+  },
+  "integrated_diagnosis": {
+    "heading": "Integrated Diagnosis / Conclusion",
+    "body": "...",
+    "source_segment_ids": ["diagnosis:seg-001"],
+    "uncertainty": null
+  },
+  "case_summary": null,
+  "sections": [],
+  "section_provenance": {
+    "Macroscopic Findings": "generated_by_model",
+    "Microscopic Findings": "source_text_fallback",
+    "Integrated Diagnosis / Conclusion": "generated_by_model"
+  },
+  "missing_information": [],
+  "conflicts": []
+}
+```
+
+说明：
+
+- `structured_diagnosis` 由确定性代码从 audited fields 组装；不是模型重新生成。
+- `macroscopic_findings` / `microscopic_findings` / `integrated_diagnosis` 由模型生成；
+  Macro/Micro 在模型漏写时可能是 `source_text_fallback`，必须由
+  `section_provenance` 明确标记。
+- `case_summary` 是可选项，可为 `null`。
+- `sections` 是兼容投影，包含实际存在的叙述组件（3–4 个），不再是固定六章节。
+- `section_provenance` 是 API 适配层附加的展示元数据，不改变生成逻辑。
+
+`source_segment_ids` 必须能解析到输入来源：diagnosis-only 时使用原名；
+当同时提供 Macro/Micro 时使用命名空间：
+`diagnosis:seg-001` / `macro:seg-001` / `micro:seg-001`。
+v2 narrative 不包含模型生成的 `field_keys`；Structured Diagnosis 是唯一的
+15 字段状态来源。Macro/Micro 可以描述原始来源支持的事实（包括 Structured
+Diagnosis 中为 ABSENT 的事实），但只能用 `source_segment_ids` 追溯，不能
+自动升级为结构化字段阳性。
+报告生成失败时 `summary_report.status = "failed"`，但
+`diagnosis`/`macro`/`micro` 继续返回。
+
+### 3.1.2 历史 v1 数据
+
+历史 `generated_report/v1` 仍可能出现在旧 artifact 中：
+
+```json
+{
+  "schema_version": "generated_report/v1",
+  "title": "Summary title",
+  "sections": [
+    {
+      "heading": "Case Summary",
+      "body": "...",
+      "source_segment_ids": ["seg-001"],
+      "field_keys": ["tumour_site"],
+      "uncertainty": null
+    }
+  ],
+  "missing_information": [],
+  "conflicts": []
+}
+```
+
+前端必须**根据 `schema_version` 分支**：v1 走旧 `sections` 路径，不套用
+`structured_diagnosis`；v2 走新结构，并保留 `sections` 作为兼容投影。
+不能通过猜测字段内容判断版本。
 
 ### 3.1 `status` 的取值（只有三种）
 

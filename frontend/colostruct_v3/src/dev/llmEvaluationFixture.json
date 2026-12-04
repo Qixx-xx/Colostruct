@@ -1,0 +1,291 @@
+{
+  "schema_version": "llm_evaluation_ui/v1",
+  "data_label": "Sanitized offline LLM evaluation fixture",
+  "is_fixture": true,
+  "not_live": true,
+  "source": "docs/phase3-quality-evaluation/phase3_evaluation_results.json + Task 17C gate summaries; patient/evidence text removed",
+  "disclaimer": "Gold/reference metrics and engineering quality checks are different. No overall accuracy is derived here.",
+  "case_scope": "36800 / historical engineering runs",
+  "independent_case_count": 1,
+  "limitations": [
+    "No independent clinical Gold; medical accuracy and clinical validation are not evaluated.",
+    "Pass A has one paired 36800 raw-ASR/Pass-A sample, not a multi-case Gold set.",
+    "Pass B rows are engineering samples; one 36800 input is repeated by the historical scan, so independent case count is not claimed as 11.",
+    "Task 15B-R2 and Task 17A are the same 36800 case with different Prompt/run versions, not independent cases.",
+    "Warnings and NOT_EVALUABLE are not medical error rates or zero scores.",
+    "This fixture is for UI development, not live model output."
+  ],
+  "stages": {
+    "pass_a": {
+      "label": "Pass A",
+      "title": "Medical text cleaning",
+      "data_status": "PARTIAL",
+      "gold_available": false,
+      "sample_n": 1,
+      "independent_case_count": 1,
+      "source": "36800 raw ASR vs Pass A clean diagnosis segments",
+      "metrics": [
+        {
+          "metric_id": "segments",
+          "label": "Segments",
+          "display": "8 raw → 13 clean",
+          "status": "INFO",
+          "sample_n": 1,
+          "note": "Observed before/after count; not a quality-improvement rate."
+        },
+        {
+          "metric_id": "char_delta",
+          "label": "Text length",
+          "display": "420 → 375 chars",
+          "status": "INFO",
+          "sample_n": 1,
+          "note": "Observed text-length change; not medical-information accuracy."
+        },
+        {
+          "metric_id": "negation_retention",
+          "label": "Negation-token retention",
+          "display": "100.0% (3/3)",
+          "numerator": 3,
+          "denominator": 3,
+          "status": "PASS",
+          "sample_n": 1,
+          "note": "Lexical check on 1 sample; not proof for all negations."
+        },
+        {
+          "metric_id": "numeric_retention",
+          "label": "Numeric-token retention",
+          "display": "NOT_EVALUABLE",
+          "status": "NOT_EVALUABLE",
+          "sample_n": 1,
+          "note": "Raw diagnosis has no numeric tokens in this sample."
+        },
+        {
+          "metric_id": "term_correction",
+          "label": "Medical term correction",
+          "display": "NOT_EVALUABLE",
+          "status": "NOT_EVALUABLE",
+          "sample_n": 0,
+          "note": "No independent corrected reference."
+        },
+        {
+          "metric_id": "text_diff",
+          "label": "Raw-to-clean text diff",
+          "display": "DATA_NOT_AVAILABLE",
+          "status": "DATA_NOT_AVAILABLE",
+          "sample_n": 0,
+          "note": "Text is not exposed to the UI; only safe counts are shown."
+        }
+      ],
+      "stage_question": "Did cleaning preserve text structure and negation without an independent correction Gold?",
+      "scope_note": "1 paired sample · 1 independent case · no Gold · PARTIAL"
+    },
+    "pass_b": {
+      "label": "Pass B",
+      "title": "15-field extraction",
+      "data_status": "PARTIAL",
+      "gold_available": false,
+      "sample_n": 10,
+      "independent_case_count": null,
+      "source": "Pass B baseline extraction/input pairs; not clinical Gold",
+      "metrics": [
+        {
+          "metric_id": "field_count_15",
+          "label": "15-field completeness",
+          "display": "100.0% (10/10)",
+          "numerator": 10,
+          "denominator": 10,
+          "status": "PASS",
+          "sample_n": 10,
+          "note": "Schema completeness."
+        },
+        {
+          "metric_id": "status_valid_fields",
+          "label": "Valid status fields",
+          "display": "100.0% (150/150)",
+          "numerator": 150,
+          "denominator": 150,
+          "status": "PASS",
+          "sample_n": 10,
+          "note": "Schema/status validity."
+        },
+        {
+          "metric_id": "populated_with_evidence",
+          "label": "Populated fields with Evidence",
+          "display": "100.0% (12/12)",
+          "numerator": 12,
+          "denominator": 12,
+          "status": "PASS",
+          "sample_n": 10,
+          "note": "Only 12 populated fields exist in these samples."
+        },
+        {
+          "metric_id": "source_id_validity",
+          "label": "Source-ID validity",
+          "display": "100.0% (12/12)",
+          "numerator": 12,
+          "denominator": 12,
+          "status": "PASS",
+          "sample_n": 10,
+          "note": "Traceability, not semantic support."
+        },
+        {
+          "metric_id": "exact_quote_match",
+          "label": "Exact quote match",
+          "display": "100.0% (12/12)",
+          "numerator": 12,
+          "denominator": 12,
+          "status": "PASS",
+          "sample_n": 10,
+          "note": "String match; not semantic correctness."
+        },
+        {
+          "metric_id": "field_value_accuracy",
+          "label": "Field value accuracy",
+          "display": "NOT_EVALUABLE",
+          "status": "NOT_EVALUABLE",
+          "sample_n": 0,
+          "note": "Reference answers are not independent clinical Gold."
+        },
+        {
+          "metric_id": "evidence_semantic_support",
+          "label": "Evidence semantic support",
+          "display": "NOT_EVALUABLE",
+          "status": "NOT_EVALUABLE",
+          "sample_n": 0,
+          "note": "Requires professional/semantic review."
+        }
+      ],
+      "audit_summary": {
+        "cases": 10,
+        "flagged_fields_total": 44,
+        "validation_messages_total": 44,
+        "note": "FLAGGED/validation counts are engineering signals, not 44 medical errors."
+      },
+      "stage_question": "Are the 15 fields structurally complete, status-valid and source-traceable?",
+      "scope_note": "10 rows · independent cases not confirmed · no Gold · PARTIAL",
+      "independent_case_note": "The historical scan can repeat the 36800 input; independent case count is not claimed as 10 or 11."
+    },
+    "summary": {
+      "label": "Summary v2",
+      "title": "Structured report generation",
+      "data_status": "PARTIAL",
+      "gold_available": false,
+      "sample_n": 2,
+      "independent_case_count": 1,
+      "source": "Task 15B-R2 + Task 17A historical v2 runs; same 36800 case",
+      "metrics": [
+        {
+          "metric_id": "engineering_structure",
+          "label": "Engineering structure",
+          "display": "8/8",
+          "numerator": 8,
+          "denominator": 8,
+          "status": "PASS",
+          "sample_n": 1,
+          "note": "Latest Task 17A output."
+        },
+        {
+          "metric_id": "key_fact_retention",
+          "label": "Configured key-fact coverage",
+          "display": "5/6",
+          "numerator": 5,
+          "denominator": 6,
+          "status": "WARNING",
+          "sample_n": 1,
+          "note": "6.9 cm specimen transverse is missing; not a medical accuracy score."
+        },
+        {
+          "metric_id": "measurement_object",
+          "label": "Measurement-object coverage",
+          "display": "3/4",
+          "numerator": 3,
+          "denominator": 4,
+          "status": "WARNING",
+          "sample_n": 1,
+          "note": "Specimen/tumour/margin heuristics; human review required."
+        },
+        {
+          "metric_id": "integrated_completeness",
+          "label": "Integrated node coverage",
+          "display": "0/1",
+          "numerator": 0,
+          "denominator": 1,
+          "status": "WARNING",
+          "sample_n": 1,
+          "note": "Micro 16/2 not explicitly repeated in Integrated; no field upgrade."
+        },
+        {
+          "metric_id": "safety_traceability",
+          "label": "Source traceability",
+          "display": "100.0% (22/22)",
+          "numerator": 22,
+          "denominator": 22,
+          "status": "PASS",
+          "sample_n": 1,
+          "note": "Valid source IDs; does not prove semantic support."
+        },
+        {
+          "metric_id": "asr_markers",
+          "label": "Known ASR marker terms",
+          "display": "5",
+          "status": "WARNING",
+          "sample_n": 1,
+          "note": "Lexical risk marker count; not a terminology accuracy rate."
+        },
+        {
+          "metric_id": "macro_coverage",
+          "label": "Macro semantic coverage",
+          "display": "NOT_EVALUABLE",
+          "status": "NOT_EVALUABLE",
+          "sample_n": 0,
+          "note": "No independent semantic Gold."
+        },
+        {
+          "metric_id": "micro_coverage",
+          "label": "Micro semantic coverage",
+          "display": "NOT_EVALUABLE",
+          "status": "NOT_EVALUABLE",
+          "sample_n": 0,
+          "note": "No independent semantic Gold."
+        },
+        {
+          "metric_id": "integrated_semantics",
+          "label": "Integrated Diagnosis semantics",
+          "display": "NOT_EVALUABLE",
+          "status": "NOT_EVALUABLE",
+          "sample_n": 0,
+          "note": "Requires professional review."
+        }
+      ],
+      "stage_question": "Are required sections structurally present, source-traceable and free of known gate blockers?",
+      "scope_note": "2 runs · 1 independent case (same 36800) · no Gold · PARTIAL",
+      "run_note": "Task 15B-R2 and Task 17A are two runs of the same 36800 case; not two independent cases."
+    }
+  },
+  "legend": [
+    {
+      "status": "PASS",
+      "meaning": "Passes the current engineering check. Not medical accuracy."
+    },
+    {
+      "status": "WARNING",
+      "meaning": "Attention needed; not necessarily a medical error."
+    },
+    {
+      "status": "BLOCKED",
+      "meaning": "Triggered a defined hard safety/structure gate."
+    },
+    {
+      "status": "NOT_EVALUABLE",
+      "meaning": "An evaluation target exists, but evidence/Gold is insufficient."
+    },
+    {
+      "status": "DATA_NOT_AVAILABLE",
+      "meaning": "No usable data for this display."
+    },
+    {
+      "status": "INFO",
+      "meaning": "Descriptive observation; not a pass/fail quality check."
+    }
+  ]
+}
