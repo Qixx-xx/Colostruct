@@ -10,6 +10,28 @@ ColoStruct 是一个面向结直肠外科医生的本地优先 Web 应用：将�
 > 早期的 Streamlit 前端已归档到 `legacy_mvp/`，仅供回溯参考，不再维护。
 > 想查看归档前的完整状态：`git checkout v1-streamlit-mvp`。
 
+## ⚠️ EHR 接口状态（未完成）
+
+EHR 接入目前**无法完成真实联调**，原因是医院/厂商接口口径尚未明确：
+
+- 未确定标准（FHIR R4 / HL7 v2 / 厂商私有 API）；
+- 未提供 sandbox base URL；
+- 未确定认证方式（OAuth2 / SMART on FHIR / mTLS / API key）与 scope；
+- 未提供 patient / encounter / order / accession / specimen ID 映射；
+- 未确认 15 字段的 LOINC/SNOMED 编码；
+- 未确认是否允许写 `preliminary` 草稿。
+
+因此本仓库当前只包含 **vendor-neutral FHIR R4 preview / dry-run adapter**：
+
+- `POST /api/ehr/preview`：生成 FHIR Bundle，不写 EHR；
+- `POST /api/ehr/export`：默认 `dry_run`，不写 EHR；
+- 真实写入需要 `COLOSTRUCT_EHR_WRITE_ENABLED=1` 且 `COLOSTRUCT_EHR_DRY_RUN=0`，
+  并需要医院提供 endpoint/认证/编码；
+- **不会自动写 final，也不会把 evidence quote 发到医院**。
+
+详见 [`docs/ehr_interface.md`](docs/ehr_interface.md) 与
+[`docs/b_ehr_interface_checklist.md`](docs/b_ehr_interface_checklist.md)。
+
 ## 📁 项目目录结构
 
 ```text

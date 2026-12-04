@@ -49,6 +49,10 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field
+
+from core.ehr import EHRAdapter, EHRConfig, EHRNotConfigured
+from core.ehr.client import EHRClientError
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 
@@ -237,6 +241,62 @@ def health() -> dict:
         "time": time.strftime("%Y-%m-%d %H:%M:%S"),
         "storage_audio_dir": str(_pipeline_audio_dir()),
     }
+
+
+class EHREnvelope(BaseModel):
+    case_id: str = Field(min_length=1)
+    payload: dict[str, Any]
+    patient_id: str | None = None
+    accession: str | None = None
+    specimen_id: str | None = None
+
+
+@app.get("/api/ehr/health")
+def ehr_health() -> dict[str, Any]:
+    return EHRAdapter(EHRConfig.from_env()).health()
+
+
+@app.get("/api/ehr/orders")
+def ehr_orders(patient_id: str | None = None, status: str = "active") -> dict[str, Any]:
+    try:
+        return EHRAdapter(EHRConfig.from_env()).fetch_orders(
+            patient_id=patient_id, status=status
+        )
+    except EHRNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except EHRClientError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/ehr/preview")
+def ehr_preview(body: EHREnvelope) -> dict[str, Any]:
+    """Build a FHIR R4 preview; never writes to the EHR."""
+    return EHRAdapter(EHRConfig.from_env()).preview(
+        case_id=body.case_id,
+        payload=body.payload,
+        patient_id=body.patient_id,
+        accession=body.accession,
+        specimen_id=body.specimen_id,
+    )
+
+
+@app.post("/api/ehr/export")
+def ehr_export(body: EHREnvelope) -> dict[str, Any]:
+    """Export a preliminary draft if explicitly enabled; otherwise dry-run."""
+    try:
+        return EHRAdapter(EHRConfig.from_env()).export_draft(
+            case_id=body.case_id,
+            payload=body.payload,
+            patient_id=body.patient_id,
+            accession=body.accession,
+            specimen_id=body.specimen_id,
+        )
+    except EHRNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except EHRClientError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/storage/audio/{case_dir}/{filename}")
