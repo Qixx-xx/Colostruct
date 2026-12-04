@@ -111,7 +111,7 @@ Gate 只读；测试验证 response/source 不被修改。
 
 | ID | 检查 | 说明 |
 |---|---|---|
-| W1 | 配置化关键事实缺失 | 6.9、2/16 等；仅 warning |
+| W1 | 配置化关键事实缺失 | 6.9、2/16 等；仅 warning；**必须显式提供当前病例的 expected_facts，否则 NOT_EVALUABLE** |
 | W2 | 6.0/5.7/6.9 候选值或对象风险 | warning，不自动裁决 |
 | W3 | 已知 ASR 术语变体 | warning，不替换术语 |
 | W4 | Micro 16/2 未在 Integrated 明确覆盖 | warning，不升级 field |
