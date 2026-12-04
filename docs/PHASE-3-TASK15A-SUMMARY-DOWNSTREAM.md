@@ -1,7 +1,7 @@
 # Phase 3 · Task 15A：Summary v2 下游兼容性实现
 
 **日期：** 2026-12-03  
-**工作区：** `C:\Users\ASUS\Documents\Colostruct-main`  
+**工作区：** `<local Colostruct workspace>`  
 **前端：** `frontend/colostruct_v3`  
 **真实模型请求：** **无**
 

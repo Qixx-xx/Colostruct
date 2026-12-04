@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div v-if="!state.payload" class="export-page">
     <p class="warn-box">{{ L.status_info }}</p>
     <button class="btn" @click="goto('upload')">{{ L.btn_return_upload }}</button>

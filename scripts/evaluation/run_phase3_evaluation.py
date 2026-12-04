@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import statistics
 from collections import Counter, defaultdict
@@ -22,7 +23,9 @@ except ImportError:  # package/test import
     from .summary_quality_gate import evaluate_paths as evaluate_v2_gates
 
 SCRIPT_VERSION = "phase3-task14-evaluation/1.0"
-DEFAULT_WORKSPACE = Path(r"C:\Users\ASUS\OneDrive\Desktop\DSH工作区")
+DEFAULT_WORKSPACE = Path(
+    os.environ.get("COLOSTRUCT_PHASE3_WORKSPACE", ".")
+).resolve()
 DEFAULT_OUT = Path(__file__).resolve().parents[2] / "docs" / "phase3-quality-evaluation"
 REPORT_IDS = ["36800", "37625", "37975", "39088", "39246", "40504", "40505", "41451", "43090", "43391"]
 FIELD_KEYS = [

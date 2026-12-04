@@ -1,4 +1,4 @@
-﻿"""Reproducible smoke runner for summary-report generation.
+"""Reproducible smoke runner for summary-report generation.
 
 This script is intentionally separate from Streamlit.  It audits an existing
 extraction against its source segments, calls the local Ollama model, and

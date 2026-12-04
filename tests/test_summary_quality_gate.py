@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import unittest
 from pathlib import Path
 
 from scripts.evaluation.summary_quality_gate import run_summary_quality_gates
 
-WS = Path(r"C:\Users\ASUS\OneDrive\Desktop\DSH工作区")
+WS = Path(os.environ.get("COLOSTRUCT_PHASE3_WORKSPACE", ".")).resolve()
 FIELD_KEYS = [
     "tumour_site", "operative_procedure", "tumour_dimension", "tumour_perforation",
     "relation_to_anterior_peritoneal_reflection", "plane_of_mesorectal_excision",

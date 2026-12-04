@@ -217,7 +217,7 @@ vite build
 截图：
 
 ```text
-C:\Users\ASUS\OneDrive\Desktop\DSH工作区\colostruct_task12_analysis\task19-llm-eval\
+<local test workspace>/task19-llm-eval/
   llm-evaluation-1440.png
   llm-evaluation-700.png
 ```
