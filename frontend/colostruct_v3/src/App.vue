@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="app-container">
     <!--
       对应 common.py:112-122 的 render_header()

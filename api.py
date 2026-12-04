@@ -17,7 +17,8 @@ Contract implemented for the Streamlit front end (``ui/upload_panel.py``):
           "error": str | null,
           "diagnosis": {"status": "success"|"failed"|"not_uploaded", "data": {...}|null, "error": str|null},
           "macro":     {...same shape...},
-          "micro":     {...same shape...}
+          "micro":     {...same shape...},
+          "summary_report": {"status": "success"|"failed"|"not_requested", "data": {...}|null, "error": str|null}
         }
 
 Safety rules followed here:
@@ -47,13 +48,22 @@ from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from core.ehr import EHRAdapter, EHRConfig, EHRNotConfigured
 from core.ehr.client import EHRClientError
+
+from core.tracing import (
+    PipelineTrace,
+    hash_file,
+    hash_payload,
+    hash_text,
+    utc_now,
+)
+from core.llm.report_prompts import REPORT_SYSTEM
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 
@@ -143,6 +153,14 @@ def _pipeline_audio_dir() -> Path:
     return Path(STORAGE_AUDIO_DIR).resolve()
 
 
+def _trace_dir() -> Path:
+    """Runtime-only trace directory; never inside tracked source directories."""
+    configured = os.getenv("COLOSTRUCT_TRACE_DIR", "").strip()
+    if configured:
+        return Path(configured).expanduser().resolve()
+    return (PROJECT_ROOT / "storage" / "traces").resolve()
+
+
 def _public_audio_url(request: Request, file_path: str) -> str:
     """Turn a local stitched-audio path into a URL the browser can play."""
     if not file_path:
@@ -210,13 +228,18 @@ def _get_engine() -> Any:
     return _ASR_ENGINE
 
 
-def _run_diagnosis(engine: Any, path: Path, request: Request) -> dict:
+def _run_diagnosis(
+    engine: Any,
+    path: Path,
+    request: Request,
+    trace: PipelineTrace | None = None,
+) -> dict:
     """Run the full real pipeline for the diagnosis audio."""
     from core.pipeline import process_case_real
 
     started = time.perf_counter()
     logger.info("pipeline start | case=diagnosis | input=%s", path.name)
-    payload = process_case_real([str(path)], asr_engine=engine)
+    payload = process_case_real([str(path)], asr_engine=engine, trace=trace)
     payload["audio_url"] = _public_audio_url(request, str(payload.get("audio_url", "")))
     logger.info(
         "pipeline done | case=diagnosis | segments=%d fields=%d has_block=%s elapsed=%.1fs",
@@ -228,15 +251,46 @@ def _run_diagnosis(engine: Any, path: Path, request: Request) -> dict:
     return _module("success", payload)
 
 
-def _run_transcription(engine: Any, path: Path, case: str) -> dict:
+def _run_transcription(
+    engine: Any,
+    path: Path,
+    case: str,
+    *,
+    trace: PipelineTrace | None = None,
+) -> dict:
     """Speech-to-text only (macro / micro sections)."""
     from core import cleanup
     from core.asr_adapter import adapt_asr_result
 
     started = time.perf_counter()
+    started_at = utc_now()
+    input_hash = hash_file(path)
     logger.info("pipeline start | case=%s | input=%s", case, path.name)
-    result = engine.transcribe(str(path))
+    try:
+        result = engine.transcribe(str(path))
+    except Exception as exc:
+        if trace is not None:
+            trace.add_stage(
+                stage_name=f"asr_{case}",
+                status="failed",
+                started_at=started_at,
+                elapsed_ms=int(round((time.perf_counter() - started) * 1000)),
+                input_sha256=input_hash,
+                error_kind=type(exc).__name__,
+            )
+        raise
     if result.status == "failed":
+        if trace is not None:
+            trace.add_stage(
+                stage_name=f"asr_{case}",
+                status="failed",
+                started_at=started_at,
+                elapsed_ms=int(round((time.perf_counter() - started) * 1000)),
+                model=getattr(result, "model", None),
+                input_sha256=input_hash,
+                output_sha256=hash_payload(result.model_dump(mode="json")),
+                error_kind=result.error_code or "asr_failed",
+            )
         raise RuntimeError(f"ASR failed ({result.error_code or 'unknown error'})")
 
     adapted = adapt_asr_result(result)
@@ -252,6 +306,17 @@ def _run_transcription(engine: Any, path: Path, case: str) -> dict:
         "clean_segments": segments,
         "text": text,
     }
+    if trace is not None:
+        trace.add_stage(
+            stage_name=f"asr_{case}",
+            status=result.status,
+            started_at=started_at,
+            elapsed_ms=int(round((time.perf_counter() - started) * 1000)),
+            model=getattr(result, "model", None),
+            input_sha256=input_hash,
+            output_sha256=hash_payload(result.model_dump(mode="json")),
+            error_kind=getattr(result, "error_code", None),
+        )
     logger.info(
         "pipeline done | case=%s | segments=%d chars=%d elapsed=%.1fs",
         case,
@@ -260,6 +325,156 @@ def _run_transcription(engine: Any, path: Path, case: str) -> dict:
         time.perf_counter() - started,
     )
     return _module("success", data)
+
+
+def _run_summary(
+    diagnosis_data: dict,
+    macro_data: dict | None = None,
+    micro_data: dict | None = None,
+    *,
+    trace: PipelineTrace | None = None,
+    parent_stage_run_id: str | None = None,
+) -> dict:
+    """Generate the optional summary report from audited diagnosis data.
+
+    Macro/Micro are optional independent sources.  They are passed separately
+    to the report module so their segment IDs can be namespaced; they are not
+    merged into the diagnosis field evidence.
+    A summary failure must never replace or discard the diagnosis payload.
+    """
+    from core.llm.client import OllamaClient, OllamaConfig
+    from core.llm.report_generation_v2 import generate_clinical_report_v2_trace as generate_clinical_report_trace
+    from core.pathology_schema import ColoStructExtraction
+
+    started = time.perf_counter()
+    started_at = utc_now()
+    input_hash = hash_payload(
+        {
+            "diagnosis": diagnosis_data,
+            "macro": macro_data,
+            "micro": micro_data,
+        }
+    )
+    prompt_hash = hash_text(REPORT_SYSTEM)
+
+    segments = diagnosis_data.get("clean_segments") or []
+    fields = diagnosis_data.get("fields") or {}
+    if not segments or not fields:
+        if trace is not None:
+            trace.add_stage(
+                stage_name="summary",
+                status="failed",
+                started_at=started_at,
+                elapsed_ms=int(round((time.perf_counter() - started) * 1000)),
+                parent_stage_run_id=parent_stage_run_id,
+                prompt_sha256=prompt_hash,
+                input_sha256=input_hash,
+                error_kind="missing_input",
+            )
+        raise ValueError("diagnosis has no clean segments or fields for report generation")
+
+    extraction = ColoStructExtraction.model_validate(
+        {
+            "fields": fields,
+            "override_logs": diagnosis_data.get("override_logs") or [],
+            "has_block": bool(diagnosis_data.get("has_block", False)),
+        }
+    )
+    macro_segments = (macro_data or {}).get("clean_segments") or []
+    micro_segments = (micro_data or {}).get("clean_segments") or []
+
+    # The summary prompt is larger than a single Pass B prompt.  Do not use
+    # the generic 180s request default: a CPU-hosted qwen can legitimately take
+    # several minutes, and a timeout here must not look like a diagnosis failure.
+    config = OllamaConfig.from_env()
+    timeout_seconds = max(config.timeout_seconds, 600)
+    report_client = OllamaClient(
+        OllamaConfig(
+            base_url=config.base_url,
+            model=config.model,
+            timeout_seconds=timeout_seconds,
+            temperature=config.temperature,
+            keep_alive=config.keep_alive,
+            think=config.think,
+        )
+    )
+    try:
+        report_trace = generate_clinical_report_trace(
+            segments,
+            extraction,
+            macro_segments=macro_segments,
+            micro_segments=micro_segments,
+            client=report_client,
+        )
+    except Exception as exc:
+        if trace is not None:
+            call_traces = getattr(exc, "report_model_call_traces", ())
+            failure_details = (
+                {
+                    "model_calls": len(call_traces),
+                    "fallback_used": len(call_traces) > 1,
+                    "calls": [call.to_dict() for call in call_traces],
+                }
+                if call_traces
+                else {}
+            )
+            trace.add_stage(
+                stage_name="summary",
+                status="failed",
+                started_at=started_at,
+                elapsed_ms=int(round((time.perf_counter() - started) * 1000)),
+                parent_stage_run_id=parent_stage_run_id,
+                model=config.model,
+                prompt_sha256=prompt_hash,
+                input_sha256=input_hash,
+                error_kind=getattr(exc, "kind", None)
+                or (
+                    "report_schema"
+                    if type(exc).__name__ == "ReportGenerationError"
+                    else "unknown"
+                ),
+                fallback_used=bool(failure_details.get("fallback_used", False)),
+                attempts=max(1, int(failure_details.get("model_calls", 1))),
+                notes=["safe report-stage error classification"],
+                details=failure_details,
+            )
+        raise
+    data = report_trace.report.model_dump(mode="json")
+    # Downstream adapter: preserve per-section provenance in the public data
+    # shape so the UI can distinguish model output from source-text fallback.
+    # This does not change report generation or safety validation.
+    data["section_provenance"] = {
+        item.heading: item.source for item in report_trace.section_provenance
+    }
+    if trace is not None:
+        summary_details = {
+            "model_calls": report_trace.model_calls,
+            "fallback_used": report_trace.fallback_used,
+            "fallback_reason": report_trace.fallback_reason,
+            "final_assembly_mode": report_trace.final_assembly_mode,
+            "calls": [call.to_dict() for call in report_trace.model_call_traces],
+            "section_provenance": [
+                item.to_dict() for item in report_trace.section_provenance
+            ],
+            "field_coverage": report_trace.field_coverage,
+            "detected_conflicts": list(report_trace.detected_conflicts),
+        }
+        trace.add_stage(
+            stage_name="summary",
+            status="success",
+            started_at=started_at,
+            elapsed_ms=int(round((time.perf_counter() - started) * 1000)),
+            parent_stage_run_id=parent_stage_run_id,
+            model=config.model,
+            prompt_sha256=prompt_hash,
+            input_sha256=input_hash,
+            output_sha256=hash_payload(data),
+            fallback_used=report_trace.fallback_used,
+            attempts=max(1, report_trace.model_calls),
+            notes=[f"final_assembly_mode={report_trace.final_assembly_mode}"],
+            details=summary_details,
+        )
+    return data
 
 
 # --------------------------------------------------------------------------- #
@@ -362,14 +577,24 @@ def process_audio(
     diag_audio: UploadFile | None = File(default=None),
     macro_audio: UploadFile | None = File(default=None),
     micro_audio: UploadFile | None = File(default=None),
+    generate_summary: bool = Form(default=False),
 ) -> JSONResponse:
-    """Accept up to three audio files and return the front-end payload."""
+    """Accept up to three audio files and return the front-end payload.
+
+    ``generate_summary=true`` adds an independent ``summary_report`` module.
+    It never changes the existing diagnosis/macro/micro contract.
+    """
     started = time.perf_counter()
+    trace = PipelineTrace()
     logger.info(
-        "request received | POST /api/process | diag=%s macro=%s micro=%s",
+        "request received | POST /api/process | request_id=%s pipeline_run_id=%s "
+        "diag=%s macro=%s micro=%s summary=%s",
+        trace.request_id,
+        trace.pipeline_run_id,
         getattr(diag_audio, "filename", None),
         getattr(macro_audio, "filename", None),
         getattr(micro_audio, "filename", None),
+        generate_summary,
     )
 
     response: dict[str, Any] = {
@@ -378,6 +603,7 @@ def process_audio(
         "diagnosis": _module("not_uploaded"),
         "macro": _module("not_uploaded"),
         "micro": _module("not_uploaded"),
+        "summary_report": _module("not_requested"),
     }
 
     requested: dict[str, UploadFile] = {}
@@ -409,12 +635,70 @@ def process_audio(
             for case, path in saved.items():
                 try:
                     if case == "diagnosis":
-                        response[case] = _run_diagnosis(engine, path, request)
+                        response[case] = _run_diagnosis(
+                            engine, path, request, trace=trace
+                        )
                     else:
-                        response[case] = _run_transcription(engine, path, case)
+                        response[case] = _run_transcription(
+                            engine, path, case, trace=trace
+                        )
                 except Exception as exc:  # one bad module must not sink the rest
                     logger.exception("stage failed | case=%s", case)
                     response[case] = _module("failed", None, _error_text(exc))
+
+            if generate_summary:
+                if response["diagnosis"]["status"] != "success":
+                    trace.add_stage(
+                        stage_name="summary",
+                        status="failed",
+                        error_kind="missing_diagnosis",
+                        notes=["summary requires successful diagnosis"],
+                    )
+                    response["summary_report"] = _module(
+                        "failed",
+                        None,
+                        "summary report requires a successful diagnosis module",
+                    )
+                else:
+                    try:
+                        logger.info("summary report start")
+                        macro_data = (
+                            response["macro"]["data"]
+                            if response["macro"]["status"] == "success"
+                            else None
+                        )
+                        micro_data = (
+                            response["micro"]["data"]
+                            if response["micro"]["status"] == "success"
+                            else None
+                        )
+                        summary_data = _run_summary(
+                            response["diagnosis"]["data"],
+                            macro_data,
+                            micro_data,
+                            trace=trace,
+                            parent_stage_run_id=(
+                                trace.stage_id("audit")
+                                or trace.stage_id("pass_b")
+                                or trace.stage_id("pass_a")
+                            ),
+                        )
+                        response["summary_report"] = _module("success", summary_data)
+                        logger.info(
+                            "summary report done | sections=%d",
+                            len((summary_data or {}).get("sections") or []),
+                        )
+                    except Exception as exc:
+                        logger.exception("summary report failed")
+                        response["summary_report"] = _module(
+                            "failed", None, _error_text(exc)
+                        )
+            else:
+                trace.add_stage(
+                    stage_name="summary",
+                    status="skipped",
+                    notes=["not_requested"],
+                )
     except Exception as exc:  # unhandled setup/validation error
         logger.exception("request failed before/around pipeline")
         response["error"] = _error_text(exc)
@@ -439,13 +723,37 @@ def process_audio(
             response[case]["error"] for case in saved if response[case]["status"] == "failed"
         )
 
+    if generate_summary and response["summary_report"]["status"] == "failed":
+        if response["status"] == "success":
+            response["status"] = "partial"
+        if response["error"] is None:
+            response["error"] = response["summary_report"]["error"]
+
+    trace_path: Path | None = None
+    try:
+        trace_path = trace.write(_trace_dir() / f"{trace.pipeline_run_id}.json")
+        logger.info(
+            "trace artifact written | request_id=%s pipeline_run_id=%s path=%s stages=%d",
+            trace.request_id,
+            trace.pipeline_run_id,
+            trace_path,
+            len(trace.stages),
+        )
+    except Exception:
+        # Tracing must never break the clinical pipeline or the response.
+        logger.exception(
+            "trace artifact write failed | pipeline_run_id=%s",
+            trace.pipeline_run_id,
+        )
+
     elapsed = time.perf_counter() - started
     logger.info(
-        "response ready | status=%s diagnosis=%s macro=%s micro=%s elapsed=%.2fs",
+        "response ready | status=%s diagnosis=%s macro=%s micro=%s summary=%s elapsed=%.2fs",
         response["status"],
         response["diagnosis"]["status"],
         response["macro"]["status"],
         response["micro"]["status"],
+        response["summary_report"]["status"],
         elapsed,
     )
     return JSONResponse(status_code=200, content=response)
@@ -488,3 +796,4 @@ if __name__ == "__main__":
         os.environ.get("COLOSTRUCT_LLM_MODEL", "qwen3:8b"),
     )
     uvicorn.run(app, host=api_host, port=api_port)
+
