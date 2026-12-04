@@ -22,6 +22,7 @@ from __future__ import annotations
 import logging
 import os
 import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -30,6 +31,7 @@ from typing import Any, Final
 
 if __package__:
     from . import audio_merge, cleanup, validate
+    from .tracing import PipelineTrace, hash_file, hash_payload, utc_now
     from .pathology_schema import (
         ColoStructExtraction,
         Evidence,
@@ -41,6 +43,7 @@ else:  # pragma: no cover - exercised when running ``python core/pipeline.py``
     import audio_merge
     import cleanup
     import validate
+    from tracing import PipelineTrace, hash_file, hash_payload, utc_now
     from pathology_schema import (
         ColoStructExtraction,
         Evidence,
@@ -403,6 +406,7 @@ def process_case_real(
     asr_engine: Any | None = None,
     llm_client: Any | None = None,
     skip_pass_a: bool = False,
+    trace: PipelineTrace | None = None,
 ) -> dict:
     """Run the real ASR → Pass A → Pass B → audit pipeline for one case.
 
@@ -417,6 +421,7 @@ def process_case_real(
         asr_engine: Optional injected ASR engine (for tests or custom models).
         llm_client: Optional injected Ollama-compatible client.
         skip_pass_a: Skip Pass A and feed the original cleaned text to Pass B.
+        trace: Optional safe pipeline trace; artifact writing is the caller's job.
 
     Raises:
         ValueError: No input files.
@@ -436,7 +441,37 @@ def process_case_real(
     )
 
     engine = asr_engine or _build_real_asr_engine()
-    asr_result = engine.transcribe(str(stitched_path))
+    asr_started_at = utc_now()
+    asr_started = time.perf_counter()
+    asr_input_hash = hash_payload(
+        [hash_file(path) for path in audio_file_paths]
+    )
+    try:
+        asr_result = engine.transcribe(str(stitched_path))
+    except Exception as exc:
+        if trace is not None:
+            trace.add_stage(
+                stage_name="asr",
+                status="failed",
+                started_at=asr_started_at,
+                elapsed_ms=int(round((time.perf_counter() - asr_started) * 1000)),
+                input_sha256=asr_input_hash,
+                error_kind=type(exc).__name__,
+                notes=["ASR exception; metadata only"],
+            )
+        raise
+    asr_stage_id = None
+    if trace is not None:
+        asr_stage_id = trace.add_stage(
+            stage_name="asr",
+            status=asr_result.status,
+            started_at=asr_started_at,
+            elapsed_ms=int(round((time.perf_counter() - asr_started) * 1000)),
+            model=asr_result.model,
+            input_sha256=asr_input_hash,
+            output_sha256=hash_payload(asr_result.model_dump(mode="json")),
+            error_kind=asr_result.error_code if asr_result.status != "success" else None,
+        )
 
     if __package__:
         from .asr_adapter import adapt_asr_result
@@ -450,15 +485,102 @@ def process_case_real(
     if not clean_segments:
         raise ValueError("clean_transcript returned no usable segments")
 
-    agroup_result = extract_clinical_info_result(
-        clean_segments=clean_segments,
-        client=llm_client,
-        skip_pass_a=skip_pass_a,
-    )
+    try:
+        agroup_result = extract_clinical_info_result(
+            clean_segments=clean_segments,
+            client=llm_client,
+            skip_pass_a=skip_pass_a,
+        )
+    except Exception as exc:
+        # Preserve whatever stage diagnostics the service produced before a
+        # Pass B failure; do not fabricate missing stages.
+        if trace is not None:
+            diagnostics = getattr(exc, "diagnostics", None)
+            if diagnostics is not None:
+                previous_stage_id = asr_stage_id
+                for stage in diagnostics.stages:
+                    previous_stage_id = trace.add_stage(
+                        stage_name=stage.stage,
+                        status="fallback" if stage.fallback_used else stage.status,
+                        elapsed_ms=stage.elapsed_ms,
+                        parent_stage_run_id=previous_stage_id,
+                        model=stage.model,
+                        prompt_sha256=stage.prompt_sha256,
+                        input_sha256=hash_payload(clean_segments),
+                        error_kind=stage.error_kind,
+                        fallback_used=stage.fallback_used,
+                        notes=["recorded from service diagnostics before failure"],
+                    )
+        raise
+
+    pass_a_trace_id = None
+    pass_b_trace_id = None
+    if trace is not None:
+        stages = {stage.stage: stage for stage in agroup_result.diagnostics.stages}
+        pass_a = stages.get("pass_a")
+        pass_b = stages.get("pass_b")
+        if pass_a is not None:
+            pass_a_trace_id = trace.add_stage(
+                stage_name="pass_a",
+                status="fallback" if pass_a.fallback_used else pass_a.status,
+                started_at=pass_a.started_at or utc_now(),
+                elapsed_ms=pass_a.elapsed_ms,
+                parent_stage_run_id=asr_stage_id,
+                model=pass_a.model,
+                prompt_sha256=pass_a.prompt_sha256,
+                input_sha256=hash_payload(clean_segments),
+                output_sha256=hash_payload(
+                    agroup_result.pass_a_result.model_dump(mode="json")
+                ),
+                error_kind=pass_a.error_kind,
+                fallback_used=pass_a.fallback_used,
+                attempts=pass_a.attempts,
+            )
+        if pass_b is not None:
+            pass_b_trace_id = trace.add_stage(
+                stage_name="pass_b",
+                status=pass_b.status,
+                started_at=pass_b.started_at or utc_now(),
+                elapsed_ms=pass_b.elapsed_ms,
+                parent_stage_run_id=pass_a_trace_id or asr_stage_id,
+                model=pass_b.model,
+                prompt_sha256=pass_b.prompt_sha256,
+                input_sha256=hash_payload(
+                    {
+                        "clean_segments": clean_segments,
+                        "corrected": agroup_result.pass_a_result.model_dump(mode="json"),
+                    }
+                ),
+                output_sha256=hash_payload(
+                    agroup_result.extraction.model_dump(mode="json")
+                ),
+                error_kind=pass_b.error_kind,
+                attempts=pass_b.attempts,
+            )
+
+    audit_started_at = utc_now()
+    audit_started = time.perf_counter()
     audited_result = validate.audit_extraction(
         agroup_result.extraction,
         clean_segments,
     )
+    if trace is not None:
+        trace.add_stage(
+            stage_name="audit",
+            status="success",
+            started_at=audit_started_at,
+            elapsed_ms=int(round((time.perf_counter() - audit_started) * 1000)),
+            parent_stage_run_id=pass_b_trace_id or pass_a_trace_id or asr_stage_id,
+            input_sha256=hash_payload(
+                {
+                    "extraction": agroup_result.extraction.model_dump(mode="json"),
+                    "clean_segments": clean_segments,
+                }
+            ),
+            output_sha256=hash_payload(audited_result.model_dump(mode="json")),
+            error_kind=None,
+            notes=["deterministic rule engine"],
+        )
     dumped = audited_result.model_dump(mode="json")
 
     logger.info(
