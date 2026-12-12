@@ -1,4 +1,4 @@
-# LLM Delivery — Blocker Fix & Integration
+﻿# LLM Delivery — Blocker Fix & Integration
 
 日期：2026-12-04  
 源分支：`feat/llm-module-delivery`  
@@ -58,9 +58,9 @@ sections=Integrated Diagnosis / Conclusion
 
 ## 4. 12 条 A/B 结果（2026-12-04 完成）
 
-- 12 条成功 10、Pass B 失败 2（old/new 相同）；
+- 修复前 old/new 均 10 成功、2 Pass B 失败；修复后 new **12/12 成功**；
 - 15 字段完整 10/10；
-- 可核对 correction targets：old/new 均 **6/6**；
+- 修复后 correction targets **9/9**；
 - flagged：old 9 → new 8；
 - **没有可测量的 15 字段准确率提升**，也没有观察到旧版回归。
 
