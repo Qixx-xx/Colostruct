@@ -46,6 +46,19 @@ _PASS_B_PROMPT_SHA256 = hashlib.sha256(
 Cleaner = Callable[[list[dict]], list[dict]]
 
 
+def _pass_b_retryable(exc: BaseException) -> bool:
+    """Retry only model-shape failures, never network/timeout failures."""
+    if not isinstance(exc, LLMError):
+        return False
+    return exc.kind not in {
+        "timeout",
+        "connection",
+        "http_error",
+        "invalid_http_json",
+        "empty_message",
+    }
+
+
 class AGroupPipelineError(RuntimeError):
     """Pass B failed; no fake extraction is built.
 
@@ -281,13 +294,28 @@ def _run_pipeline(
     pass_b_cause_type: str | None = None
     pass_b_error_kind: str | None = None
     pass_b_http_status: int | None = None
+    pass_b_attempts = 1
     diagnostics: Diagnostics | None = None
     try:
-        extraction = run_pass_b(
-            original_clean_segments=clean_segments,
-            corrected_segments=corrected_segments,
-            client=model_client,
-        )
+        try:
+            extraction = run_pass_b(
+                original_clean_segments=clean_segments,
+                corrected_segments=corrected_segments,
+                client=model_client,
+            )
+        except LLMError as first_exc:
+            if raw_pass_b_errors or not _pass_b_retryable(first_exc):
+                raise
+            pass_b_attempts = 2
+            logger.warning(
+                "Pass B transient shape failure; retrying once | kind=%s",
+                first_exc.kind,
+            )
+            extraction = run_pass_b(
+                original_clean_segments=clean_segments,
+                corrected_segments=corrected_segments,
+                client=model_client,
+            )
     except Exception as exc:
         if raw_pass_b_errors:
             # Historical API: propagate the original exception object locally.
@@ -301,6 +329,7 @@ def _run_pipeline(
                 status="failed",
                 started_at=pass_b_started_at,
                 elapsed_ms=_elapsed_ms(pass_b_started),
+                attempts=pass_b_attempts,
                 warnings=[pass_b_cause_type],
                 error_code="PASS_B_FAILED",
                 error_kind=pass_b_error_kind,
@@ -331,6 +360,7 @@ def _run_pipeline(
             status="success",
             started_at=pass_b_started_at,
             elapsed_ms=_elapsed_ms(pass_b_started),
+            attempts=pass_b_attempts,
             model=model_name,
             timeout_seconds=timeout_seconds,
             input_segment_count=len(clean_segments),

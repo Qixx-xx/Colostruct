@@ -12,6 +12,39 @@ from ..pathology_schema import (
 )
 
 
+def _source_texts(
+    original_clean_segments: list[dict],
+    corrected_segments: list[dict],
+) -> dict[str, str]:
+    """Map known segment IDs to source/corrected text for evidence repair."""
+    texts: dict[str, str] = {}
+    for segment in original_clean_segments:
+        segment_id = str(segment.get("segment_id") or "").strip()
+        if segment_id:
+            texts[segment_id] = str(segment.get("text") or "")
+    for segment in corrected_segments:
+        segment_id = str(segment.get("segment_id") or "").strip()
+        if segment_id:
+            texts.setdefault(segment_id, "")
+            corrected = segment.get("corrected_text")
+            if isinstance(corrected, str) and corrected.strip():
+                texts[segment_id] = corrected
+    return texts
+
+
+def _resolve_missing_segment_id(ev: dict[str, Any], texts: dict[str, str]) -> str | None:
+    """Resolve a missing evidence segment_id only when the quote is unique.
+
+    This is a deterministic repair of a shape omission, not a semantic
+    correction: the quote must be verbatim in exactly one known segment.
+    """
+    quote = ev.get("quote")
+    if not isinstance(quote, str) or not quote.strip():
+        return None
+    matches = [sid for sid, text in texts.items() if quote in text]
+    return matches[0] if len(matches) == 1 else None
+
+
 def run_pass_b(
     original_clean_segments: list[dict],
     corrected_segments: list[dict],
@@ -35,6 +68,7 @@ def run_pass_b(
         raise LLMError("Pass B omitted canonical fields: " + ", ".join(missing))
 
     clean_fields: dict[str, Any] = {}
+    source_texts = _source_texts(original_clean_segments, corrected_segments)
     for key in PATHOLOGY_FIELD_KEYS:
         item = fields[key]
         if not isinstance(item, dict):
@@ -45,16 +79,24 @@ def run_pass_b(
             raise LLMError(f"Pass B field {key!r} value must be text, numeric, or null.")
         if not isinstance(evidence, list):
             raise LLMError(f"Pass B field {key!r} evidence must be a list.")
+        clean_evidence: list[dict[str, Any]] = []
         for j, ev in enumerate(evidence):
             if not isinstance(ev, dict):
                 raise LLMError(f"Pass B field {key!r} evidence[{j}] must be an object.")
             # Reject timestamps rather than silently letting the model own them.
             if "start" in ev or "end" in ev:
                 raise LLMError(f"Pass B field {key!r} evidence must not contain timestamps.")
-            if not isinstance(ev.get("segment_id"), (str, int)):
-                raise LLMError(f"Pass B field {key!r} evidence[{j}] needs segment_id.")
             if not isinstance(ev.get("quote"), str) or not ev["quote"].strip():
                 raise LLMError(f"Pass B field {key!r} evidence[{j}] needs a non-empty quote.")
-        clean_fields[key] = {"value": value, "evidence": evidence}
+            segment_id = ev.get("segment_id")
+            if not isinstance(segment_id, (str, int)) or not str(segment_id).strip():
+                repaired = _resolve_missing_segment_id(ev, source_texts)
+                if repaired is None:
+                    raise LLMError(f"Pass B field {key!r} evidence[{j}] needs segment_id.")
+                ev = {**ev, "segment_id": repaired}
+            clean_evidence.append(
+                {"segment_id": str(ev["segment_id"]), "quote": ev["quote"]}
+            )
+        clean_fields[key] = {"value": value, "evidence": clean_evidence}
 
     return ColoStructExtraction(fields=clean_fields)

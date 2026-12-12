@@ -65,6 +65,21 @@ class AGroupContractTests(unittest.TestCase):
         self.assertEqual(len(result.fields), 15)
         self.assertEqual(result.fields["tumour_site"].value, "rectum")
 
+    def test_pass_b_repairs_missing_segment_id_from_unique_quote(self):
+        fields = {key: {"value": None, "evidence": []} for key in PATHOLOGY_FIELD_KEYS}
+        fields["tumour_site"] = {
+            "value": "rectum",
+            "evidence": [{"quote": "tumour in rectum"}],
+        }
+        result = run_pass_b(
+            [{"segment_id": "s1", "text": "tumour in rectum", "start": 0, "end": 1}],
+            [{"segment_id": "s1", "corrected_text": "tumour in rectum"}],
+            FakeClient([{"fields": fields}]),
+        )
+        evidence = result.fields["tumour_site"].evidence
+        self.assertEqual(evidence[0].segment_id, "s1")
+        self.assertEqual(evidence[0].quote, "tumour in rectum")
+
     def test_pass_b_rejects_llm_timestamps(self):
         fields = {key: {"value": None, "evidence": []} for key in PATHOLOGY_FIELD_KEYS}
         fields["tumour_site"] = {
