@@ -16,6 +16,16 @@
       {{ L.warn_uploaded_but_not_processed(mismatch.join(', ')) }}
     </div>
 
+    <div v-if="severeConflicts.length" class="critical-box">
+      <p class="critical-title">{{ L.severe_conflict_title }}</p>
+      <ul>
+        <li v-for="item in severeConflicts" :key="item.key">
+          {{ L.severe_conflict_field(item.label, item.key) }}
+        </li>
+      </ul>
+      <p class="critical-note">{{ L.severe_conflict_note }}</p>
+    </div>
+
     <!-- review_panel.py:18 —— st.columns([4.5, 5.5]) -->
     <div class="review-grid">
       <!-- ==================== 左栏：音频 / 转写 ==================== -->
@@ -168,7 +178,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { L } from '../labels.js'
+import { L, FIELD_LABELS } from '../labels.js'
 import { resolveAudioUrl } from '../media.js'
 import {
   clearHighlight,
@@ -248,6 +258,13 @@ const diagFields = computed(() => {
   const data = state.payload.diagnosis.data
   if (!data?.fields) return []
   return Object.entries(data.fields).map(([name, fd]) => ({ name, data: fd }))
+})
+
+const severeConflicts = computed(() => {
+  const fields = state.payload.diagnosis?.data?.fields || {}
+  return Object.entries(fields)
+    .filter(([, fd]) => String(fd?.validation_msg || '').includes('严重冲突'))
+    .map(([name]) => ({ key: name, label: FIELD_LABELS[name] || name }))
 })
 
 // review_panel.py:74 —— override_logs 转成 {字段名: 日志}
@@ -479,6 +496,39 @@ function backToUpload() {
   margin: 8px 0 0;
   font-size: 12px;
   color: #90a4ae;
+}
+
+.critical-box {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  background: #ffebee;
+  border: 1px solid #ef9a9a;
+  border-left: 5px solid #c62828;
+  border-radius: 8px;
+}
+
+.critical-title {
+  margin: 0 0 8px;
+  color: #b71c1c;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.critical-box ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.critical-box li {
+  color: #8e0000;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.critical-note {
+  margin: 8px 0 0;
+  color: #ad1457;
+  font-size: 12px;
 }
 
 .submit-btn {

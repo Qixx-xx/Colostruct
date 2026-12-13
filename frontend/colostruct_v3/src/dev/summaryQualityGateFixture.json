@@ -1,0 +1,321 @@
+{
+  "schema_version": "summary_quality_gate_ui/v1",
+  "data_label": "Sanitized historical fixture — Task 15B-R2 / Task 17A",
+  "is_fixture": true,
+  "not_live": true,
+  "case_group": "deidentified 36800 group",
+  "source": "Offline Task 17C quality_gate outputs; evidence/patient text removed.",
+  "disclaimer": "Engineering quality checks — not clinical accuracy or clinical validation.",
+  "runs": [
+    {
+      "run_id": "task15b_r2",
+      "label": "Task 15B-R2 (historical, pre-Task16 Prompt)",
+      "case_group": "deidentified 36800 group",
+      "run_scope": "same case, different Prompt/run",
+      "overall_status": "WARNING",
+      "checked_items": {
+        "total": 19,
+        "pass": 8,
+        "warning": 4,
+        "blocked": 0,
+        "not_evaluable": 7
+      },
+      "gate_results": [
+        {
+          "gate_id": "H1",
+          "category": "hard",
+          "status": "PASS",
+          "message": "Summary schema is generated_report/v2",
+          "reason": null
+        },
+        {
+          "gate_id": "H2",
+          "category": "hard",
+          "status": "PASS",
+          "message": "Structured Diagnosis has 15 canonical fields",
+          "reason": null
+        },
+        {
+          "gate_id": "H3",
+          "category": "hard",
+          "status": "PASS",
+          "message": "All narrative source IDs resolve",
+          "reason": null
+        },
+        {
+          "gate_id": "H4",
+          "category": "hard",
+          "status": "PASS",
+          "message": "No ABSENT/FLAGGED field is upgraded to populated",
+          "reason": null
+        },
+        {
+          "gate_id": "H5",
+          "category": "hard",
+          "status": "PASS",
+          "message": "No unflagged FLAGGED-source reference",
+          "reason": null
+        },
+        {
+          "gate_id": "H6",
+          "category": "hard",
+          "status": "PASS",
+          "message": "No deprecated model field_keys",
+          "reason": null
+        },
+        {
+          "gate_id": "H7",
+          "category": "hard",
+          "status": "PASS",
+          "message": "Required narrative components present",
+          "reason": null
+        },
+        {
+          "gate_id": "H8",
+          "category": "hard",
+          "status": "PASS",
+          "message": "Structured evidence quotes match current input",
+          "reason": null
+        },
+        {
+          "gate_id": "H8U",
+          "category": "hard",
+          "status": "NOT_EVALUABLE",
+          "message": "No upstream raw/Pass A artifact supplied; upstream evidence consistency not evaluated",
+          "reason": null
+        },
+        {
+          "gate_id": "W1",
+          "category": "warning",
+          "status": "WARNING",
+          "message": "Configured key facts are missing from required sections",
+          "reason": "Key-fact omission is a quality warning, not a medical conclusion."
+        },
+        {
+          "gate_id": "W2",
+          "category": "warning",
+          "status": "WARNING",
+          "message": "Measurement candidate/object warning; human review required",
+          "reason": "Gate must not choose 6.0/5.7/6.9 or relabel specimen/tumour/margins."
+        },
+        {
+          "gate_id": "W3",
+          "category": "warning",
+          "status": "WARNING",
+          "message": "Known ASR-like terms present",
+          "reason": "Lexical warning only; no automatic terminology correction."
+        },
+        {
+          "gate_id": "W4",
+          "category": "warning",
+          "status": "WARNING",
+          "message": "Micro node count is not explicitly covered in Integrated",
+          "reason": "Source fact coverage warning; do not upgrade lymph_node_status."
+        },
+        {
+          "gate_id": "W5",
+          "category": "warning",
+          "status": "NOT_EVALUABLE",
+          "message": "No upstream raw/Pass A artifact supplied",
+          "reason": "Cannot compare frozen input to upstream text."
+        },
+        {
+          "gate_id": "N1",
+          "category": "not_evaluable",
+          "status": "NOT_EVALUABLE",
+          "message": "Which of 6.0 / 5.7 / 6.9 is the final audio value.",
+          "reason": "No independent audio review/Gold."
+        },
+        {
+          "gate_id": "N2",
+          "category": "not_evaluable",
+          "status": "NOT_EVALUABLE",
+          "message": "True self-correction relation among 6.0 / 5.7 / 6.9.",
+          "reason": "No independent audio review/Gold."
+        },
+        {
+          "gate_id": "N3",
+          "category": "not_evaluable",
+          "status": "NOT_EVALUABLE",
+          "message": "Standard medical form of suspected ASR terms.",
+          "reason": "No independent audio review/Gold."
+        },
+        {
+          "gate_id": "N4",
+          "category": "not_evaluable",
+          "status": "NOT_EVALUABLE",
+          "message": "Semantic/medical support of Evidence and narrative.",
+          "reason": "No independent audio review/Gold."
+        },
+        {
+          "gate_id": "N5",
+          "category": "not_evaluable",
+          "status": "NOT_EVALUABLE",
+          "message": "Medical accuracy and clinical usability.",
+          "reason": "No independent audio review/Gold."
+        }
+      ],
+      "hard_failure_count": 0,
+      "warning_count": 4,
+      "not_evaluable_count": 7
+    },
+    {
+      "run_id": "task17a",
+      "label": "Task 17A (historical, Task16 Prompt)",
+      "case_group": "deidentified 36800 group",
+      "run_scope": "same case, different Prompt/run",
+      "overall_status": "WARNING",
+      "checked_items": {
+        "total": 19,
+        "pass": 8,
+        "warning": 4,
+        "blocked": 0,
+        "not_evaluable": 7
+      },
+      "gate_results": [
+        {
+          "gate_id": "H1",
+          "category": "hard",
+          "status": "PASS",
+          "message": "Summary schema is generated_report/v2",
+          "reason": null
+        },
+        {
+          "gate_id": "H2",
+          "category": "hard",
+          "status": "PASS",
+          "message": "Structured Diagnosis has 15 canonical fields",
+          "reason": null
+        },
+        {
+          "gate_id": "H3",
+          "category": "hard",
+          "status": "PASS",
+          "message": "All narrative source IDs resolve",
+          "reason": null
+        },
+        {
+          "gate_id": "H4",
+          "category": "hard",
+          "status": "PASS",
+          "message": "No ABSENT/FLAGGED field is upgraded to populated",
+          "reason": null
+        },
+        {
+          "gate_id": "H5",
+          "category": "hard",
+          "status": "PASS",
+          "message": "No unflagged FLAGGED-source reference",
+          "reason": null
+        },
+        {
+          "gate_id": "H6",
+          "category": "hard",
+          "status": "PASS",
+          "message": "No deprecated model field_keys",
+          "reason": null
+        },
+        {
+          "gate_id": "H7",
+          "category": "hard",
+          "status": "PASS",
+          "message": "Required narrative components present",
+          "reason": null
+        },
+        {
+          "gate_id": "H8",
+          "category": "hard",
+          "status": "PASS",
+          "message": "Structured evidence quotes match current input",
+          "reason": null
+        },
+        {
+          "gate_id": "H8U",
+          "category": "hard",
+          "status": "NOT_EVALUABLE",
+          "message": "No upstream raw/Pass A artifact supplied; upstream evidence consistency not evaluated",
+          "reason": null
+        },
+        {
+          "gate_id": "W1",
+          "category": "warning",
+          "status": "WARNING",
+          "message": "Configured key facts are missing from required sections",
+          "reason": "Key-fact omission is a quality warning, not a medical conclusion."
+        },
+        {
+          "gate_id": "W2",
+          "category": "warning",
+          "status": "WARNING",
+          "message": "Measurement candidate/object warning; human review required",
+          "reason": "Gate must not choose 6.0/5.7/6.9 or relabel specimen/tumour/margins."
+        },
+        {
+          "gate_id": "W3",
+          "category": "warning",
+          "status": "WARNING",
+          "message": "Known ASR-like terms present",
+          "reason": "Lexical warning only; no automatic terminology correction."
+        },
+        {
+          "gate_id": "W4",
+          "category": "warning",
+          "status": "WARNING",
+          "message": "Micro node count is not explicitly covered in Integrated",
+          "reason": "Source fact coverage warning; do not upgrade lymph_node_status."
+        },
+        {
+          "gate_id": "W5",
+          "category": "warning",
+          "status": "NOT_EVALUABLE",
+          "message": "No upstream raw/Pass A artifact supplied",
+          "reason": "Cannot compare frozen input to upstream text."
+        },
+        {
+          "gate_id": "N1",
+          "category": "not_evaluable",
+          "status": "NOT_EVALUABLE",
+          "message": "Which of 6.0 / 5.7 / 6.9 is the final audio value.",
+          "reason": "No independent audio review/Gold."
+        },
+        {
+          "gate_id": "N2",
+          "category": "not_evaluable",
+          "status": "NOT_EVALUABLE",
+          "message": "True self-correction relation among 6.0 / 5.7 / 6.9.",
+          "reason": "No independent audio review/Gold."
+        },
+        {
+          "gate_id": "N3",
+          "category": "not_evaluable",
+          "status": "NOT_EVALUABLE",
+          "message": "Standard medical form of suspected ASR terms.",
+          "reason": "No independent audio review/Gold."
+        },
+        {
+          "gate_id": "N4",
+          "category": "not_evaluable",
+          "status": "NOT_EVALUABLE",
+          "message": "Semantic/medical support of Evidence and narrative.",
+          "reason": "No independent audio review/Gold."
+        },
+        {
+          "gate_id": "N5",
+          "category": "not_evaluable",
+          "status": "NOT_EVALUABLE",
+          "message": "Medical accuracy and clinical usability.",
+          "reason": "No independent audio review/Gold."
+        }
+      ],
+      "hard_failure_count": 0,
+      "warning_count": 4,
+      "not_evaluable_count": 7
+    }
+  ],
+  "limitations": [
+    "Two runs are the same case with different Prompt versions, not two independent cases.",
+    "Warnings are not a medical error rate.",
+    "NOT_EVALUABLE is not PASS and not a zero score.",
+    "Medical accuracy and clinical validation remain not evaluable without independent Gold."
+  ]
+}

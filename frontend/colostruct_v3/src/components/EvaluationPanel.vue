@@ -1,4 +1,6 @@
 <template>
+  <LLMEvaluationPanel />
+
   <div v-if="loading" class="eval-page">
     <p class="info-box">Loading precomputed evaluation...</p>
   </div>
@@ -235,6 +237,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { goto } from '../store.js'
+import LLMEvaluationPanel from './LLMEvaluationPanel.vue'
 
 const loading = ref(true)
 const error = ref('')

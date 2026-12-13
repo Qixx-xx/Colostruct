@@ -1,53 +1,59 @@
 {
-  "audio_url": "storage/audio/demo_rectal_case.wav",
+  "audio_url": "",
   "clean_segments": [
     {
       "segment_id": "seg-001",
       "start": 0.0,
-      "end": 3.0,
-      "text": "Rectal: anterior recession, moderately to poorly differentiated adenocarcinoma."
+      "end": 4.0,
+      "text": "Rectal: anterior resection, moderately to poorly differentiated adenocarcinoma."
     },
     {
       "segment_id": "seg-002",
-      "start": 3.0,
-      "end": 6.0,
+      "start": 4.0,
+      "end": 8.0,
       "text": "Tumor size 30 mm, no perforation."
     },
     {
       "segment_id": "seg-003",
-      "start": 6.0,
-      "end": 9.0,
-      "text": "Extrude: anterior peritoneal reflection."
+      "start": 8.0,
+      "end": 13.0,
+      "text": "Invasion to perirectal fat, lymphatic and venous invasion present."
     },
     {
       "segment_id": "seg-004",
-      "start": 9.0,
-      "end": 12.0,
-      "text": "Complete visorectal excision."
+      "start": 13.0,
+      "end": 16.0,
+      "text": "Perineural invasion absent."
     },
     {
       "segment_id": "seg-005",
-      "start": 12.0,
-      "end": 15.0,
-      "text": "Invasion to perirectal fat: lymphatic and venous invasion present."
+      "start": 16.0,
+      "end": 18.0,
+      "text": "Present."
     },
     {
       "segment_id": "seg-006",
-      "start": 15.0,
-      "end": 18.0,
-      "text": "Perineal invasion absent."
+      "start": 18.0,
+      "end": 24.0,
+      "text": "0 out of 22 lymph nodes show metastasis. Tumor deposits absent."
     },
     {
       "segment_id": "seg-007",
-      "start": 18.0,
-      "end": 21.0,
-      "text": "No metastasis at the level of Sunblock."
+      "start": 24.0,
+      "end": 28.0,
+      "text": "Tumor deposits present."
     },
     {
       "segment_id": "seg-008",
-      "start": 21.0,
-      "end": 24.0,
-      "text": "Tumor deposits present proximal, distal, and circumferential margin negative."
+      "start": 28.0,
+      "end": 34.0,
+      "text": "Proximal and distal margins negative; circumferential margin negative."
+    },
+    {
+      "segment_id": "seg-009",
+      "start": 34.0,
+      "end": 38.0,
+      "text": "Correction: circumferential margin is positive."
     }
   ],
   "fields": {
@@ -56,9 +62,9 @@
       "evidence": [
         {
           "segment_id": "seg-001",
-          "quote": "Rectal: anterior recession",
+          "quote": "Rectal",
           "start": 0.0,
-          "end": 3.0
+          "end": 4.0
         }
       ],
       "status": "populated",
@@ -76,8 +82,8 @@
         {
           "segment_id": "seg-002",
           "quote": "Tumor size 30 mm",
-          "start": 3.0,
-          "end": 6.0
+          "start": 4.0,
+          "end": 8.0
         }
       ],
       "status": "populated",
@@ -89,24 +95,31 @@
         {
           "segment_id": "seg-002",
           "quote": "Tumor size 30 mm, no perforation",
-          "start": 3.0,
-          "end": 6.0
+          "start": 4.0,
+          "end": 8.0
         }
       ],
       "status": "flagged",
-      "validation_msg": "值校验失败：值与引用的否定/肯定极性相反"
+      "validation_msg": "值校验失败：值与引用的否定/肯定极性相反；AI生成结果存在严重冲突，需要重点关注：值与引用的否定/肯定极性相反"
     },
     "relation_to_anterior_peritoneal_reflection": {
-      "value": null,
+      "value": "entirely above",
       "evidence": [],
-      "status": "absent",
-      "validation_msg": null
+      "status": "flagged",
+      "validation_msg": "证据缺失：字段有值但未提供任何证据"
     },
     "plane_of_mesorectal_excision": {
-      "value": null,
-      "evidence": [],
-      "status": "absent",
-      "validation_msg": null
+      "value": "complete",
+      "evidence": [
+        {
+          "segment_id": "seg-999",
+          "quote": "Complete mesorectal excision",
+          "start": null,
+          "end": null
+        }
+      ],
+      "status": "flagged",
+      "validation_msg": "证据匹配失败：转写文本中不存在该 segment_id"
     },
     "histological_tumour_type": {
       "value": "adenocarcinoma",
@@ -115,75 +128,163 @@
           "segment_id": "seg-001",
           "quote": "moderately to poorly differentiated adenocarcinoma",
           "start": 0.0,
-          "end": 3.0
+          "end": 4.0
         }
       ],
       "status": "populated",
       "validation_msg": null
     },
     "histological_tumour_grade": {
-      "value": null,
-      "evidence": [],
-      "status": "absent",
+      "value": "moderately to poorly differentiated",
+      "evidence": [
+        {
+          "segment_id": "seg-001",
+          "quote": "moderately to poorly differentiated adenocarcinoma",
+          "start": 0.0,
+          "end": 4.0
+        }
+      ],
+      "status": "populated",
       "validation_msg": null
     },
     "extent_of_invasion": {
-      "value": null,
-      "evidence": [],
-      "status": "absent",
-      "validation_msg": null
+      "value": "invasion to muscularis propria",
+      "evidence": [
+        {
+          "segment_id": "seg-003",
+          "quote": "Invasion to perirectal fat",
+          "start": 8.0,
+          "end": 13.0
+        }
+      ],
+      "status": "flagged",
+      "validation_msg": "值校验失败：引用未支持值中的核心词"
     },
     "lymphatic_and_venous_invasion": {
-      "value": null,
-      "evidence": [],
-      "status": "absent",
-      "validation_msg": null
-    },
-    "perineural_invasion": {
       "value": "present",
       "evidence": [
         {
-          "segment_id": "seg-006",
-          "quote": "Perineal invasion absent",
-          "start": 15.0,
-          "end": 18.0
+          "segment_id": "seg-003",
+          "quote": "lymphatic invasion absent",
+          "start": null,
+          "end": null
         }
       ],
       "status": "flagged",
-      "validation_msg": "值校验失败：值与引用的否定/肯定极性相反"
+      "validation_msg": "证据匹配失败：LLM 不应生成 start/end 时间戳；证据匹配失败：原文片段中未找到该引用；时序异常：覆盖动作的证据无法定位；时序异常：覆盖动作的时间顺序错误"
     },
-    "lymph_node_status": {
-      "value": "metastasis",
+    "perineural_invasion": {
+      "value": "absent",
       "evidence": [
         {
-          "segment_id": "seg-007",
-          "quote": "Sunblock",
-          "start": 18.0,
-          "end": 21.0
+          "segment_id": "seg-004",
+          "quote": "Perineural invasion absent",
+          "start": 13.0,
+          "end": 16.0
         }
       ],
       "status": "flagged",
-      "validation_msg": "值校验失败：值与引用的否定/肯定极性相反"
+      "validation_msg": "AI生成结果存在严重冲突，需要重点关注：相邻上下文与字段极性相反"
+    },
+    "lymph_node_status": {
+      "value": "2 out of 16",
+      "evidence": [
+        {
+          "segment_id": "seg-006",
+          "quote": "0 out of 22 lymph nodes show metastasis",
+          "start": 18.0,
+          "end": 24.0
+        }
+      ],
+      "status": "flagged",
+      "validation_msg": "值校验失败：值中的数字与引用不一致"
     },
     "tumour_deposits": {
-      "value": null,
-      "evidence": [],
-      "status": "absent",
-      "validation_msg": null
+      "value": "absent",
+      "evidence": [
+        {
+          "segment_id": "seg-006",
+          "quote": "Tumor deposits absent",
+          "start": 18.0,
+          "end": 24.0
+        }
+      ],
+      "status": "flagged",
+      "validation_msg": "未引用冲突：转写文本中存在与字段相关但未引用的陈述"
     },
     "proximal_and_distal_margins": {
-      "value": null,
-      "evidence": [],
-      "status": "absent",
+      "value": "proximal and distal margins negative",
+      "evidence": [
+        {
+          "segment_id": "seg-008",
+          "quote": "Proximal and distal margins negative",
+          "start": 28.0,
+          "end": 34.0
+        }
+      ],
+      "status": "populated",
       "validation_msg": null
     },
     "circumferential_margin": {
-      "value": null,
-      "evidence": [],
-      "status": "absent",
+      "value": "positive",
+      "evidence": [
+        {
+          "segment_id": "seg-009",
+          "quote": "Correction: circumferential margin is positive.",
+          "start": 34.0,
+          "end": 38.0
+        }
+      ],
+      "status": "populated",
       "validation_msg": null
     }
   },
-  "override_logs": [],
-  "has_block": false
+  "override_logs": [
+    {
+      "field_name": "circumferential_margin",
+      "old_evidence": {
+        "segment_id": "seg-008",
+        "quote": "circumferential margin negative",
+        "start": 28.0,
+        "end": 34.0
+      },
+      "new_evidence": {
+        "segment_id": "seg-009",
+        "quote": "Correction: circumferential margin is positive.",
+        "start": 34.0,
+        "end": 38.0
+      }
+    },
+    {
+      "field_name": "lymphatic_and_venous_invasion",
+      "old_evidence": {
+        "segment_id": "seg-999",
+        "quote": "lymphatic invasion absent",
+        "start": null,
+        "end": null
+      },
+      "new_evidence": {
+        "segment_id": "seg-003",
+        "quote": "lymphatic and venous invasion present",
+        "start": 8.0,
+        "end": 13.0
+      }
+    },
+    {
+      "field_name": "lymphatic_and_venous_invasion",
+      "old_evidence": {
+        "segment_id": "seg-003",
+        "quote": "lymphatic and venous invasion present",
+        "start": 8.0,
+        "end": 13.0
+      },
+      "new_evidence": {
+        "segment_id": "seg-003",
+        "quote": "lymphatic and venous invasion present",
+        "start": 8.0,
+        "end": 13.0
+      }
+    }
+  ],
+  "has_block": true
 }

@@ -1,0 +1,460 @@
+{
+  "status": "success",
+  "diagnosis": {
+    "status": "success",
+    "data": {
+      "clean_segments": [
+        {
+          "segment_id": "diagnosis-001",
+          "start": 1.0,
+          "end": 1.5,
+          "text": "Synthetic diagnosis segment 001."
+        },
+        {
+          "segment_id": "diagnosis-002",
+          "start": 2.0,
+          "end": 2.5,
+          "text": "Synthetic diagnosis segment 002."
+        },
+        {
+          "segment_id": "diagnosis-003",
+          "start": 3.0,
+          "end": 3.5,
+          "text": "Synthetic diagnosis segment 003."
+        },
+        {
+          "segment_id": "diagnosis-004",
+          "start": 4.0,
+          "end": 4.5,
+          "text": "Synthetic diagnosis segment 004."
+        },
+        {
+          "segment_id": "diagnosis-005",
+          "start": 5.0,
+          "end": 5.5,
+          "text": "Synthetic diagnosis segment 005."
+        },
+        {
+          "segment_id": "diagnosis-006",
+          "start": 6.0,
+          "end": 6.5,
+          "text": "Synthetic diagnosis segment 006."
+        },
+        {
+          "segment_id": "diagnosis-007",
+          "start": 7.0,
+          "end": 7.5,
+          "text": "Synthetic diagnosis segment 007."
+        },
+        {
+          "segment_id": "diagnosis-008",
+          "start": 8.0,
+          "end": 8.5,
+          "text": "Synthetic diagnosis segment 008."
+        },
+        {
+          "segment_id": "diagnosis-009",
+          "start": 9.0,
+          "end": 9.5,
+          "text": "Synthetic diagnosis segment 009."
+        },
+        {
+          "segment_id": "diagnosis-010",
+          "start": 10.0,
+          "end": 10.5,
+          "text": "Synthetic diagnosis segment 010."
+        },
+        {
+          "segment_id": "diagnosis-011",
+          "start": 11.0,
+          "end": 11.5,
+          "text": "Synthetic diagnosis segment 011."
+        }
+      ],
+      "fields": {
+        "tumour_site": {
+          "value": null,
+          "status": "absent",
+          "evidence": [],
+          "validation_msg": null
+        },
+        "operative_procedure": {
+          "value": null,
+          "status": "absent",
+          "evidence": [],
+          "validation_msg": null
+        },
+        "tumour_dimension": {
+          "value": null,
+          "status": "absent",
+          "evidence": [],
+          "validation_msg": null
+        },
+        "tumour_perforation": {
+          "value": null,
+          "status": "absent",
+          "evidence": [],
+          "validation_msg": null
+        },
+        "relation_to_anterior_peritoneal_reflection": {
+          "value": null,
+          "status": "absent",
+          "evidence": [],
+          "validation_msg": null
+        },
+        "plane_of_mesorectal_excision": {
+          "value": null,
+          "status": "absent",
+          "evidence": [],
+          "validation_msg": null
+        },
+        "histological_tumour_type": {
+          "value": null,
+          "status": "absent",
+          "evidence": [],
+          "validation_msg": null
+        },
+        "histological_tumour_grade": {
+          "value": null,
+          "status": "absent",
+          "evidence": [],
+          "validation_msg": null
+        },
+        "extent_of_invasion": {
+          "value": null,
+          "status": "absent",
+          "evidence": [],
+          "validation_msg": null
+        },
+        "lymphatic_and_venous_invasion": {
+          "value": null,
+          "status": "absent",
+          "evidence": [],
+          "validation_msg": null
+        },
+        "perineural_invasion": {
+          "value": null,
+          "status": "absent",
+          "evidence": [],
+          "validation_msg": null
+        },
+        "lymph_node_status": {
+          "value": null,
+          "status": "absent",
+          "evidence": [],
+          "validation_msg": null
+        },
+        "tumour_deposits": {
+          "value": null,
+          "status": "absent",
+          "evidence": [],
+          "validation_msg": null
+        },
+        "proximal_and_distal_margins": {
+          "value": null,
+          "status": "absent",
+          "evidence": [],
+          "validation_msg": null
+        },
+        "circumferential_margin": {
+          "value": null,
+          "status": "absent",
+          "evidence": [],
+          "validation_msg": null
+        }
+      },
+      "override_logs": [],
+      "has_block": false
+    }
+  },
+  "macro": {
+    "status": "success",
+    "data": {
+      "clean_segments": [
+        {
+          "segment_id": "macro-001",
+          "start": 1.0,
+          "end": 1.5,
+          "text": "Synthetic macro segment 001."
+        },
+        {
+          "segment_id": "macro-002",
+          "start": 2.0,
+          "end": 2.5,
+          "text": "Synthetic macro segment 002."
+        },
+        {
+          "segment_id": "macro-003",
+          "start": 3.0,
+          "end": 3.5,
+          "text": "Synthetic macro segment 003."
+        },
+        {
+          "segment_id": "macro-004",
+          "start": 4.0,
+          "end": 4.5,
+          "text": "Synthetic macro segment 004."
+        },
+        {
+          "segment_id": "macro-005",
+          "start": 5.0,
+          "end": 5.5,
+          "text": "Synthetic macro segment 005."
+        },
+        {
+          "segment_id": "macro-006",
+          "start": 6.0,
+          "end": 6.5,
+          "text": "Synthetic macro segment 006."
+        },
+        {
+          "segment_id": "macro-007",
+          "start": 7.0,
+          "end": 7.5,
+          "text": "Synthetic macro segment 007."
+        },
+        {
+          "segment_id": "macro-008",
+          "start": 8.0,
+          "end": 8.5,
+          "text": "Synthetic macro segment 008."
+        },
+        {
+          "segment_id": "macro-009",
+          "start": 9.0,
+          "end": 9.5,
+          "text": "Synthetic macro segment 009."
+        },
+        {
+          "segment_id": "macro-010",
+          "start": 10.0,
+          "end": 10.5,
+          "text": "Synthetic macro segment 010."
+        },
+        {
+          "segment_id": "macro-011",
+          "start": 11.0,
+          "end": 11.5,
+          "text": "Synthetic macro segment 011."
+        },
+        {
+          "segment_id": "macro-012",
+          "start": 12.0,
+          "end": 12.5,
+          "text": "Synthetic macro segment 012."
+        },
+        {
+          "segment_id": "macro-013",
+          "start": 13.0,
+          "end": 13.5,
+          "text": "Synthetic macro segment 013."
+        },
+        {
+          "segment_id": "macro-014",
+          "start": 14.0,
+          "end": 14.5,
+          "text": "Synthetic macro segment 014."
+        },
+        {
+          "segment_id": "macro-015",
+          "start": 15.0,
+          "end": 15.5,
+          "text": "Synthetic macro segment 015."
+        },
+        {
+          "segment_id": "macro-016",
+          "start": 16.0,
+          "end": 16.5,
+          "text": "Synthetic macro segment 016."
+        },
+        {
+          "segment_id": "macro-017",
+          "start": 17.0,
+          "end": 17.5,
+          "text": "Synthetic macro segment 017."
+        },
+        {
+          "segment_id": "macro-018",
+          "start": 18.0,
+          "end": 18.5,
+          "text": "Synthetic macro segment 018."
+        },
+        {
+          "segment_id": "macro-019",
+          "start": 19.0,
+          "end": 19.5,
+          "text": "Synthetic macro segment 019."
+        },
+        {
+          "segment_id": "macro-020",
+          "start": 20.0,
+          "end": 20.5,
+          "text": "Synthetic macro segment 020."
+        },
+        {
+          "segment_id": "macro-021",
+          "start": 21.0,
+          "end": 21.5,
+          "text": "Synthetic macro segment 021."
+        },
+        {
+          "segment_id": "macro-022",
+          "start": 22.0,
+          "end": 22.5,
+          "text": "Synthetic macro segment 022."
+        },
+        {
+          "segment_id": "macro-023",
+          "start": 23.0,
+          "end": 23.5,
+          "text": "Synthetic macro segment 023."
+        },
+        {
+          "segment_id": "macro-024",
+          "start": 24.0,
+          "end": 24.5,
+          "text": "Synthetic macro segment 024."
+        },
+        {
+          "segment_id": "macro-025",
+          "start": 25.0,
+          "end": 25.5,
+          "text": "Synthetic macro segment 025."
+        },
+        {
+          "segment_id": "macro-026",
+          "start": 26.0,
+          "end": 26.5,
+          "text": "Synthetic macro segment 026."
+        },
+        {
+          "segment_id": "macro-027",
+          "start": 27.0,
+          "end": 27.5,
+          "text": "Synthetic macro segment 027."
+        }
+      ]
+    }
+  },
+  "micro": {
+    "status": "success",
+    "data": {
+      "clean_segments": [
+        {
+          "segment_id": "micro-001",
+          "start": 1.0,
+          "end": 1.5,
+          "text": "Synthetic micro segment 001."
+        },
+        {
+          "segment_id": "micro-002",
+          "start": 2.0,
+          "end": 2.5,
+          "text": "Synthetic micro segment 002."
+        },
+        {
+          "segment_id": "micro-003",
+          "start": 3.0,
+          "end": 3.5,
+          "text": "Synthetic micro segment 003."
+        },
+        {
+          "segment_id": "micro-004",
+          "start": 4.0,
+          "end": 4.5,
+          "text": "Synthetic micro segment 004."
+        },
+        {
+          "segment_id": "micro-005",
+          "start": 5.0,
+          "end": 5.5,
+          "text": "Synthetic micro segment 005."
+        },
+        {
+          "segment_id": "micro-006",
+          "start": 6.0,
+          "end": 6.5,
+          "text": "Synthetic micro segment 006."
+        },
+        {
+          "segment_id": "micro-007",
+          "start": 7.0,
+          "end": 7.5,
+          "text": "Synthetic micro segment 007."
+        },
+        {
+          "segment_id": "micro-008",
+          "start": 8.0,
+          "end": 8.5,
+          "text": "Synthetic micro segment 008."
+        },
+        {
+          "segment_id": "micro-009",
+          "start": 9.0,
+          "end": 9.5,
+          "text": "Synthetic micro segment 009."
+        },
+        {
+          "segment_id": "micro-010",
+          "start": 10.0,
+          "end": 10.5,
+          "text": "Synthetic micro segment 010."
+        },
+        {
+          "segment_id": "micro-011",
+          "start": 11.0,
+          "end": 11.5,
+          "text": "Synthetic micro segment 011."
+        },
+        {
+          "segment_id": "micro-012",
+          "start": 12.0,
+          "end": 12.5,
+          "text": "Synthetic micro segment 012."
+        },
+        {
+          "segment_id": "micro-013",
+          "start": 13.0,
+          "end": 13.5,
+          "text": "Synthetic micro segment 013."
+        },
+        {
+          "segment_id": "micro-014",
+          "start": 14.0,
+          "end": 14.5,
+          "text": "Synthetic micro segment 014."
+        },
+        {
+          "segment_id": "micro-015",
+          "start": 15.0,
+          "end": 15.5,
+          "text": "Synthetic micro segment 015."
+        },
+        {
+          "segment_id": "micro-016",
+          "start": 16.0,
+          "end": 16.5,
+          "text": "Synthetic micro segment 016."
+        },
+        {
+          "segment_id": "micro-017",
+          "start": 17.0,
+          "end": 17.5,
+          "text": "Synthetic micro segment 017."
+        },
+        {
+          "segment_id": "micro-018",
+          "start": 18.0,
+          "end": 18.5,
+          "text": "Synthetic micro segment 018."
+        },
+        {
+          "segment_id": "micro-019",
+          "start": 19.0,
+          "end": 19.5,
+          "text": "Synthetic micro segment 019."
+        }
+      ]
+    }
+  }
+}

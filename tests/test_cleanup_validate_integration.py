@@ -45,6 +45,8 @@ from core.pathology_schema import (
 from core.validate import (
     EVIDENCE_MISMATCH_MSG,
     EVIDENCE_SEGMENT_MISSING_MSG,
+    VALUE_POLARITY_MSG,
+    VALUE_POLARITY_SEVERE_MSG,
     audit_extraction,
 )
 
@@ -267,6 +269,39 @@ elif SCENARIO == "negation_semantics":
     payload["note"] = "Existing rule behaviour only; NOT a clinical-semantics validation."
     emit(payload)
 
+elif SCENARIO == "polarity_conflict":
+    cleaned = [
+        {
+            "segment_id": "seg-001",
+            "start": 0.0,
+            "end": 1.0,
+            "text": "perforation present",
+        }
+    ]
+    payload = audit_case(
+        "tumour_perforation",
+        "absent",
+        [{"segment_id": "seg-001", "quote": "perforation present"}],
+        cleaned,
+    )
+    payload["expected_polarity"] = VALUE_POLARITY_MSG
+    payload["expected_severe"] = VALUE_POLARITY_SEVERE_MSG
+    emit(payload)
+
+elif SCENARIO == "context_polarity_conflict":
+    cleaned = [
+        {"segment_id": "seg-001", "start": 0.0, "end": 1.0, "text": "circumferential margin negative"},
+        {"segment_id": "seg-002", "start": 1.0, "end": 2.0, "text": "positive"},
+    ]
+    payload = audit_case(
+        "circumferential_margin",
+        "negative",
+        [{"segment_id": "seg-001", "quote": "circumferential margin negative"}],
+        cleaned,
+    )
+    payload["expected_context"] = "AI生成结果存在严重冲突"
+    emit(payload)
+
 elif SCENARIO == "audio_default_cleaner":
     raw = asr_result()
     expected_cleaned = clean_transcript(adapt_asr_result(raw).segments)
@@ -453,6 +488,19 @@ class CleanupValidateIntegrationTests(unittest.TestCase):
         self.assertEqual(payload["after_status"], "populated")
         self.assertFalse(payload["has_block"])
         self.assertIn("NOT a clinical-semantics", payload["note"])
+
+    def test_polarity_conflict_blocks_and_alerts(self):
+        payload = self.run_scenario("polarity_conflict")
+        self.assertEqual(payload["after_status"], "flagged")
+        self.assertIn(payload["expected_polarity"], payload["msg"])
+        self.assertIn(payload["expected_severe"], payload["msg"])
+        self.assertTrue(payload["has_block"])
+
+    def test_context_polarity_conflict_blocks_and_alerts(self):
+        payload = self.run_scenario("context_polarity_conflict")
+        self.assertEqual(payload["after_status"], "flagged")
+        self.assertIn(payload["expected_context"], payload["msg"])
+        self.assertTrue(payload["has_block"])
 
     def test_audio_path_default_cleaner(self):
         payload = self.run_scenario("audio_default_cleaner")

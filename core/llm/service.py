@@ -13,6 +13,7 @@ diagnostics and override logs around it.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import time
 from typing import Callable
@@ -20,6 +21,8 @@ from typing import Callable
 from .client import OllamaClient, LLMError
 from .preprocessing import run_pass_a
 from .extraction import run_pass_b
+from .prompts import PASS_A_SYSTEM, PASS_B_SYSTEM
+from ..tracing import utc_now
 from .result import (
     AGroupResult,
     Diagnostics,
@@ -33,7 +36,28 @@ from ..pathology_schema import ColoStructExtraction, Evidence, OverrideLog
 
 logger = logging.getLogger(__name__)
 
+_PASS_A_PROMPT_SHA256 = hashlib.sha256(
+    PASS_A_SYSTEM.encode("utf-8")
+).hexdigest()
+_PASS_B_PROMPT_SHA256 = hashlib.sha256(
+    PASS_B_SYSTEM.encode("utf-8")
+).hexdigest()
+
 Cleaner = Callable[[list[dict]], list[dict]]
+
+
+def _pass_b_retryable(exc: BaseException) -> bool:
+    """Retry model-shape failures and transient Ollama 5xx responses."""
+    if not isinstance(exc, LLMError):
+        return False
+    if exc.kind == "http_error":
+        return bool(exc.http_status and 500 <= int(exc.http_status) < 600)
+    return exc.kind not in {
+        "timeout",
+        "connection",
+        "invalid_http_json",
+        "empty_message",
+    }
 
 
 class AGroupPipelineError(RuntimeError):
@@ -176,6 +200,14 @@ def _run_pipeline(
 
     model_client = client or OllamaClient()
     stages: list[StageDiagnostic] = []
+    model_name = getattr(getattr(model_client, "config", None), "model", None)
+    timeout_seconds = getattr(
+        getattr(model_client, "config", None), "timeout_seconds", None
+    )
+    pass_a_error_kind: str | None = None
+    pass_a_http_status: int | None = None
+    pass_a_fallback_used = False
+    pass_a_started_at = utc_now()
 
     if skip_pass_a:
         corrected_segments = _copy_as_original(clean_segments)
@@ -187,32 +219,68 @@ def _run_pipeline(
     else:
         pass_a_started = time.perf_counter()
         pass_a_warnings = []
+        logger.info(
+            "Pass A start | segments=%d model=%s timeout_s=%s prompt_sha256=%s",
+            len(clean_segments),
+            model_name,
+            timeout_seconds,
+            _PASS_A_PROMPT_SHA256,
+        )
         try:
             pass_a = run_pass_a(clean_segments, model_client)
             corrected_segments = pass_a["corrected_segments"]
             override_logs = list(pass_a.get("override_logs") or [])
             pass_a_status = "success"
             skip_reason = None
+            logger.info(
+                "Pass A succeeded | elapsed_ms=%d segments=%d model=%s prompt_sha256=%s",
+                _elapsed_ms(pass_a_started),
+                len(clean_segments),
+                model_name,
+                _PASS_A_PROMPT_SHA256,
+            )
         except LLMError as exc:  # expected LLM failure; input/typing errors propagate
+            pass_a_error_kind = getattr(exc, "kind", "unknown")
+            pass_a_http_status = getattr(exc, "http_status", None)
+            pass_a_elapsed = _elapsed_ms(pass_a_started)
             if not pass_a_fallback:
                 raise
+            # Never log prompt/patient text or the raw model response.  Only
+            # bounded classification metadata is safe for production logs.
             logger.warning(
-                "Pass A failed (%s); continuing with original text",
+                "Pass A failed | type=%s kind=%s http_status=%s elapsed_ms=%d "
+                "segments=%d model=%s timeout_s=%s prompt_sha256=%s fallback=true",
                 type(exc).__name__,
+                pass_a_error_kind,
+                pass_a_http_status,
+                pass_a_elapsed,
+                len(clean_segments),
+                model_name,
+                timeout_seconds,
+                _PASS_A_PROMPT_SHA256,
             )
             corrected_segments = _copy_as_original(clean_segments)
             override_logs = []
             pass_a_status = "failed"
             skip_reason = None
             pass_a_warnings = [type(exc).__name__]
+            pass_a_fallback_used = True
 
     stages.append(
         StageDiagnostic(
             stage="pass_a",
             status=pass_a_status,
+            started_at=pass_a_started_at,
             elapsed_ms=_elapsed_ms(pass_a_started),
             warnings=pass_a_warnings,
             error_code="PASS_A_FAILED" if pass_a_status == "failed" else None,
+            error_kind=pass_a_error_kind,
+            http_status=pass_a_http_status,
+            fallback_used=pass_a_fallback_used,
+            model=model_name,
+            timeout_seconds=timeout_seconds,
+            input_segment_count=len(clean_segments),
+            prompt_sha256=_PASS_A_PROMPT_SHA256,
         )
     )
     pass_a_result = _build_pass_a_result(
@@ -223,26 +291,56 @@ def _run_pipeline(
     )
 
     pass_b_started = time.perf_counter()
+    pass_b_started_at = utc_now()
     pass_b_cause_type: str | None = None
+    pass_b_error_kind: str | None = None
+    pass_b_http_status: int | None = None
+    pass_b_attempts = 1
     diagnostics: Diagnostics | None = None
     try:
-        extraction = run_pass_b(
-            original_clean_segments=clean_segments,
-            corrected_segments=corrected_segments,
-            client=model_client,
-        )
+        try:
+            extraction = run_pass_b(
+                original_clean_segments=clean_segments,
+                corrected_segments=corrected_segments,
+                client=model_client,
+            )
+        except LLMError as first_exc:
+            if raw_pass_b_errors or not _pass_b_retryable(first_exc):
+                raise
+            pass_b_attempts = 2
+            logger.warning(
+                "Pass B transient shape failure; retrying once | kind=%s | http_status=%s",
+                first_exc.kind,
+                getattr(first_exc, "http_status", None),
+            )
+            time.sleep(1.0)
+            extraction = run_pass_b(
+                original_clean_segments=clean_segments,
+                corrected_segments=corrected_segments,
+                client=model_client,
+            )
     except Exception as exc:
         if raw_pass_b_errors:
             # Historical API: propagate the original exception object locally.
             raise
         pass_b_cause_type = type(exc).__name__
+        pass_b_error_kind = getattr(exc, "kind", "unknown")
+        pass_b_http_status = getattr(exc, "http_status", None)
         stages.append(
             StageDiagnostic(
                 stage="pass_b",
                 status="failed",
+                started_at=pass_b_started_at,
                 elapsed_ms=_elapsed_ms(pass_b_started),
+                attempts=pass_b_attempts,
                 warnings=[pass_b_cause_type],
                 error_code="PASS_B_FAILED",
+                error_kind=pass_b_error_kind,
+                http_status=pass_b_http_status,
+                model=model_name,
+                timeout_seconds=timeout_seconds,
+                input_segment_count=len(clean_segments),
+                prompt_sha256=_PASS_B_PROMPT_SHA256,
             )
         )
         diagnostics = Diagnostics(
@@ -263,7 +361,13 @@ def _run_pipeline(
         StageDiagnostic(
             stage="pass_b",
             status="success",
+            started_at=pass_b_started_at,
             elapsed_ms=_elapsed_ms(pass_b_started),
+            attempts=pass_b_attempts,
+            model=model_name,
+            timeout_seconds=timeout_seconds,
+            input_segment_count=len(clean_segments),
+            prompt_sha256=_PASS_B_PROMPT_SHA256,
         )
     )
 

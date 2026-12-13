@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="upload-page">
     <h2 class="page-sub">{{ L.upload_sub }}</h2>
     <p class="caption">{{ L.upload_cap }}</p>
@@ -40,6 +40,12 @@
 
     <hr class="divider" />
 
+    <!-- 可选 LLM 结构化报告；默认关闭，保持旧诊断流程不变 -->
+    <label class="summary-option">
+      <input v-model="generateSummary" type="checkbox" />
+      🧠 Generate structured summary report (LLM, optional)
+    </label>
+
     <!-- common.py:93 —— 原版就有的 Dev 开关，保留 -->
     <label class="dev-option">
       <input v-model="simulateFail" type="checkbox" />
@@ -53,7 +59,7 @@
     -->
     <label class="dev-option">
       <input v-model="useDemoData" type="checkbox" />
-      ⚙️ (Dev) Use bundled demo data — no backend needed
+      ⚙️ (Dev) Use filtering demo data — no backend needed
     </label>
 
     <!-- common.py:95-96：没选文件时不显示按钮，改为一句提示 -->
@@ -100,6 +106,7 @@ const ACCEPT = '.mp3,.wma,.wav'
 
 const simulateFail = ref(false)
 const useDemoData = ref(false)
+const generateSummary = ref(false)
 
 const processing = ref(false)
 const progress = ref(0)
@@ -148,6 +155,7 @@ async function generate() {
         diag: fileSelection.diag[0],
         macro: fileSelection.macro[0],
         micro: fileSelection.micro[0],
+        generateSummary: generateSummary.value,
       })
     }
 
@@ -218,6 +226,20 @@ async function generate() {
   margin: 6px 0;
   font-size: 14px;
   color: #546e7a;
+  cursor: pointer;
+}
+
+.summary-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid #cfe3f7;
+  border-radius: 8px;
+  background: #f5faff;
+  font-size: 14px;
+  color: #1565c0;
   cursor: pointer;
 }
 

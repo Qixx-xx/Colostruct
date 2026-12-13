@@ -1,0 +1,10 @@
+{
+  "mapping_confidence": false,
+  "clinical_gold": false,
+  "expected": {
+    "diagnosis_segments": 11,
+    "macro_segments": 27,
+    "micro_segments": 19,
+    "payload_sha256": "42ac0207755b7e57b9026467c46131248cbe06b5bd68c9097b35601e8a9c9d8b"
+  }
+}

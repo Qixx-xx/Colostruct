@@ -134,10 +134,21 @@ class StageDiagnostic(_AStageModel):
 
     stage: StageName
     status: StageStatus
+    started_at: str | None = None
     elapsed_ms: int = Field(default=0, ge=0)
     attempts: int = Field(default=1, ge=1)
     warnings: list[str] = Field(default_factory=list)
     error_code: str | None = None
+
+    # Safe observability fields.  These deliberately contain no prompt/patient
+    # text and are optional so existing callers remain compatible.
+    error_kind: str | None = None
+    http_status: int | None = None
+    fallback_used: bool = False
+    model: str | None = None
+    timeout_seconds: int | None = None
+    input_segment_count: int | None = None
+    prompt_sha256: str | None = None
 
 
 class Diagnostics(_AStageModel):

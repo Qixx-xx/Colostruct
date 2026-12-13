@@ -33,11 +33,12 @@ export class ApiError extends Error {}
  * @param {{diag?: File, macro?: File, micro?: File}} files
  * @returns {Promise<{diagnosis: object, macro: object, micro: object}>}
  */
-export async function processAudio({ diag, macro, micro } = {}) {
+export async function processAudio({ diag, macro, micro, generateSummary = false } = {}) {
   const form = new FormData()
   if (diag) form.append('diag_audio', diag, diag.name)
   if (macro) form.append('macro_audio', macro, macro.name)
   if (micro) form.append('micro_audio', micro, micro.name)
+  if (generateSummary) form.append('generate_summary', 'true')
 
   let res
   try {
