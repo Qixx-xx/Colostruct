@@ -28,7 +28,7 @@ python scripts/build_field_eval_template.py `
 |---|---|
 | `status` | `present` / `absent` / `not_mentioned` / `not_evaluable` |
 | `reference_value` | 原始临床值 |
-| `normalized_value` | 归一化值；`present` 必填，`absent`/`not_mentioned` 必须为空 |
+| `normalized_value` | 归一化值；`present` 必填，`absent` 可保留明确阴性原文，`not_mentioned` 必须为空 |
 | `numeric_value` | 纯数字；数字字段必填 |
 | `unit` | `cm` / `mm` / `count` / `ratio` / `other` |
 | `polarity` | `positive` / `negative` / `present` / `absent` / `not_applicable` |

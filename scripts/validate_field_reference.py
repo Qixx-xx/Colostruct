@@ -89,8 +89,8 @@ def validate(rows: list[dict[str, Any]], *, expected_cases: int | None = None) -
             continue
         if status == "present" and not normalized:
             errors.append(f"{case_id}/{field}: present requires normalized_value")
-        if status in {"absent", "not_mentioned"} and normalized:
-            errors.append(f"{case_id}/{field}: {status} must not have normalized_value")
+        if status == "not_mentioned" and normalized:
+            errors.append(f"{case_id}/{field}: not_mentioned must not have normalized_value")
         if status == "not_evaluable" and not notes:
             errors.append(f"{case_id}/{field}: not_evaluable requires notes")
         if not annotator:
