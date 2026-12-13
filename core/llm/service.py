@@ -47,13 +47,14 @@ Cleaner = Callable[[list[dict]], list[dict]]
 
 
 def _pass_b_retryable(exc: BaseException) -> bool:
-    """Retry only model-shape failures, never network/timeout failures."""
+    """Retry model-shape failures and transient Ollama 5xx responses."""
     if not isinstance(exc, LLMError):
         return False
+    if exc.kind == "http_error":
+        return bool(exc.http_status and 500 <= int(exc.http_status) < 600)
     return exc.kind not in {
         "timeout",
         "connection",
-        "http_error",
         "invalid_http_json",
         "empty_message",
     }
@@ -308,9 +309,11 @@ def _run_pipeline(
                 raise
             pass_b_attempts = 2
             logger.warning(
-                "Pass B transient shape failure; retrying once | kind=%s",
+                "Pass B transient shape failure; retrying once | kind=%s | http_status=%s",
                 first_exc.kind,
+                getattr(first_exc, "http_status", None),
             )
+            time.sleep(1.0)
             extraction = run_pass_b(
                 original_clean_segments=clean_segments,
                 corrected_segments=corrected_segments,

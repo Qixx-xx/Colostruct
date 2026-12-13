@@ -77,6 +77,28 @@ Rules:
 - If conflicting statements are not explicitly resolved by a later spoken
   correction, preserve the conflict by citing relevant original evidence; do not
   silently choose one.
+
+Field boundaries (important; do not collapse these):
+- histological_tumour_type is the histologic type only (for example
+  adenocarcinoma, mucinous adenocarcinoma, signet-ring cell carcinoma). Do NOT
+  put differentiation grade in this field.
+- histological_tumour_grade is the differentiation/grade only (for example
+  well, moderately, poorly differentiated). If the transcript says
+  "moderately differentiated adenocarcinoma", put "adenocarcinoma" in type and
+  "moderately differentiated" in grade.
+- relation_to_anterior_peritoneal_reflection: if the transcript explicitly says
+  not applicable, output "not applicable"; if it states above/astride/below or
+  involvement, output that stated relation. Do not leave it null when the
+  transcript contains an explicit relation or not-applicable statement.
+- plane_of_mesorectal_excision: output complete/incomplete/not applicable or
+  the stated plane; do not put extent-of-invasion text in this field.
+- proximal_and_distal_margins must contain BOTH proximal and distal margin
+  information when both are stated. Use a value such as
+  "proximal: negative; distal: negative". Never reduce it to only "negative"
+  when both margins are described separately.
+- Preserve the stated polarity for positive/negative, present/absent, and
+  invasion/margin fields. Do not infer a positive finding from a negative
+  statement or vice versa.
 """
 
 def pass_a_user(segments: list[dict]) -> str:

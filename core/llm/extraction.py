@@ -1,6 +1,7 @@
 """Pass B: extraction of the fixed 15-field pathology structure."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from .client import OllamaClient, LLMError
@@ -43,6 +44,40 @@ def _resolve_missing_segment_id(ev: dict[str, Any], texts: dict[str, str]) -> st
         return None
     matches = [sid for sid, text in texts.items() if quote in text]
     return matches[0] if len(matches) == 1 else None
+
+
+def _split_type_grade(fields: dict[str, Any]) -> None:
+    """Move an explicit grade phrase out of histological_tumour_type.
+
+    The prompt already requires this boundary.  This deterministic repair only
+    handles an explicit string overlap; it never invents a grade or evidence.
+    """
+    type_field = fields.get("histological_tumour_type") or {}
+    grade_field = fields.get("histological_tumour_grade") or {}
+    type_value = str(type_field.get("value") or "").strip()
+    grade_value = str(grade_field.get("value") or "").strip()
+    if not type_value:
+        return
+    candidates = [grade_value] if grade_value else []
+    candidates += ["well differentiated", "moderately differentiated", "poorly differentiated", "moderately to poorly differentiated"]
+    # Prefer the longest explicit phrase: "moderately to poorly differentiated"
+    # must win over a shorter "poorly differentiated" grade value.
+    candidates = sorted({p for p in candidates if p}, key=len, reverse=True)
+    for phrase in candidates:
+        if not phrase or phrase.casefold() not in type_value.casefold():
+            continue
+        remainder = type_value
+        # Remove the phrase without claiming any other clinical fact.
+        remainder = re.sub(re.escape(phrase), "", remainder, flags=re.I).strip(" ,;-")
+        if not remainder:
+            continue
+        type_field["value"] = remainder
+        if not grade_value or len(phrase) > len(grade_value):
+            grade_field["value"] = phrase
+            grade_field["evidence"] = list(type_field.get("evidence") or [])
+            fields["histological_tumour_grade"] = grade_field
+        fields["histological_tumour_type"] = type_field
+        return
 
 
 def run_pass_b(
@@ -99,4 +134,5 @@ def run_pass_b(
             )
         clean_fields[key] = {"value": value, "evidence": clean_evidence}
 
+    _split_type_grade(clean_fields)
     return ColoStructExtraction(fields=clean_fields)

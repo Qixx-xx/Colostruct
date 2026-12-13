@@ -80,6 +80,20 @@ class AGroupContractTests(unittest.TestCase):
         self.assertEqual(evidence[0].segment_id, "s1")
         self.assertEqual(evidence[0].quote, "tumour in rectum")
 
+    def test_pass_b_splits_grade_from_histological_type(self):
+        fields = {key: {"value": None, "evidence": []} for key in PATHOLOGY_FIELD_KEYS}
+        fields["histological_tumour_type"] = {
+            "value": "moderately differentiated adenocarcinoma",
+            "evidence": [{"segment_id": "s1", "quote": "moderately differentiated adenocarcinoma"}],
+        }
+        result = run_pass_b(
+            [{"segment_id": "s1", "text": "moderately differentiated adenocarcinoma", "start": 0, "end": 1}],
+            [{"segment_id": "s1", "corrected_text": "moderately differentiated adenocarcinoma"}],
+            FakeClient([{"fields": fields}]),
+        )
+        self.assertEqual(result.fields["histological_tumour_type"].value, "adenocarcinoma")
+        self.assertEqual(result.fields["histological_tumour_grade"].value, "moderately differentiated")
+
     def test_pass_b_rejects_llm_timestamps(self):
         fields = {key: {"value": None, "evidence": []} for key in PATHOLOGY_FIELD_KEYS}
         fields["tumour_site"] = {

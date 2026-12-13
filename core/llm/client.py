@@ -38,6 +38,7 @@ class OllamaConfig:
     model: str = "qwen3:8b"
     timeout_seconds: int = 180
     temperature: float = 0.0
+    repeat_penalty: float = 1.05
     keep_alive: str = "10m"
     think: bool = False
 
@@ -51,6 +52,7 @@ class OllamaConfig:
             model=os.getenv("COLOSTRUCT_LLM_MODEL", "qwen3:8b"),
             timeout_seconds=int(os.getenv("COLOSTRUCT_LLM_TIMEOUT", "180")),
             temperature=float(os.getenv("COLOSTRUCT_LLM_TEMPERATURE", "0")),
+            repeat_penalty=float(os.getenv("COLOSTRUCT_LLM_REPEAT_PENALTY", "1.05")),
             keep_alive=os.getenv("COLOSTRUCT_OLLAMA_KEEP_ALIVE", "10m"),
             think=think,
         )
@@ -82,7 +84,10 @@ class OllamaClient:
             # Existing Pass A/B callers keep the exact previous behavior.
             "format": json_schema if json_schema is not None else "json",
             "think": self.config.think,
-            "options": {"temperature": self.config.temperature},
+            "options": {
+                "temperature": self.config.temperature,
+                "repeat_penalty": self.config.repeat_penalty,
+            },
             "keep_alive": self.config.keep_alive,
         }
         request = Request(

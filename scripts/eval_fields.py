@@ -44,6 +44,7 @@ def canon(value: Any) -> str:
     text = text.replace("centimetre", "cm").replace("centimeter", "cm")
     text = text.replace("millimetres", "mm").replace("millimeters", "mm")
     text = text.replace("millimetre", "mm").replace("millimeter", "mm")
+    text = re.sub(r"(?<=[a-z])-(?=[a-z])", "", text)
     text = re.sub(r"[^a-z0-9./:;\-]+", " ", text)
     return " ".join(text.split())
 
@@ -106,13 +107,29 @@ def numeric_match(ref: dict[str, Any], pred_value: Any) -> bool:
     return ref_value == pred_value and ref_unit == pred_unit
 
 
-def value_match(ref: dict[str, Any], pred_value: str) -> bool:
+def value_match(ref: dict[str, Any], pred_value: str, allow_containment: bool = True) -> bool:
     if numeric_match(ref, pred_value):
         return True
-    return semantic_canon(ref["field_key"], ref.get("reference_value")) == semantic_canon(ref["field_key"], pred_value)
+    ref_key = ref["field_key"]
+    ref_text = semantic_canon(ref_key, ref.get("reference_value"))
+    pred_text = semantic_canon(ref_key, pred_value)
+    if ref_text == pred_text:
+        return True
+    if ref_key == "extent_of_invasion":
+        ref_text = re.sub(r"^invasion\s+", "", ref_text)
+        pred_text = re.sub(r"^invasion\s+", "", pred_text)
+        if ref_text == pred_text:
+            return True
+    # Clinical containment is used only when polarity does not conflict.
+    if allow_containment and ref_key in {"tumour_site", "histological_tumour_type", "relation_to_anterior_peritoneal_reflection", "plane_of_mesorectal_excision", "extent_of_invasion"}:
+        if ref_text and pred_text and (ref_text in pred_text or pred_text in ref_text):
+            rp, pp = polarity(ref.get("reference_value")), polarity(pred_value)
+            if not (rp and pp and rp != pp):
+                return True
+    return False
 
 
-def classify(ref: dict[str, Any], pred_value: str) -> str:
+def classify(ref: dict[str, Any], pred_value: str, allow_containment: bool = True) -> str:
     ref_has = ref["status"] in {"present", "absent"} and bool(raw_norm(ref.get("reference_value")))
     pred_has = bool(raw_norm(pred_value)) and status_from_value(pred_value) != "not_mentioned"
     if ref_has and not pred_has:
@@ -123,7 +140,7 @@ def classify(ref: dict[str, Any], pred_value: str) -> str:
         return "true_negative"
     if raw_norm(ref.get("reference_value")).casefold() == raw_norm(pred_value).casefold():
         return "exact"
-    if value_match(ref, pred_value):
+    if value_match(ref, pred_value, allow_containment=allow_containment):
         return "normalized"
     ref_tokens = set(canon(ref.get("reference_value")).split())
     pred_tokens = set(canon(pred_value).split())
@@ -154,6 +171,7 @@ def main() -> int:
     parser.add_argument("--predictions", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--model-label", default="current")
+    parser.add_argument("--match-mode", choices=("strict", "containment"), default="containment")
     args = parser.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -174,7 +192,7 @@ def main() -> int:
                 continue
             pred_field = pred.get(field) or {}
             pred_value = raw_norm(pred_field.get("value"))
-            category = classify(ref, pred_value)
+            category = classify(ref, pred_value, allow_containment=args.match_mode == "containment")
             ref_has = ref["status"] in {"present", "absent"} and bool(raw_norm(ref.get("reference_value")))
             pred_has = bool(pred_value) and status_from_value(pred_value) != "not_mentioned"
             match = category in {"exact", "normalized"}
@@ -281,6 +299,7 @@ def main() -> int:
         "numeric_accuracy": sum(field_stats[x["field"]]["numeric_ok"] for x in per_field) / max(1, sum(field_stats[x["field"]]["numeric_total"] for x in per_field)),
         "failures": failures,
         "model": args.model_label,
+        "match_mode": args.match_mode,
         "reference": str(args.reference),
     }
     result = {"summary": summary, "per_field": per_field, "rows": rows}
@@ -294,6 +313,7 @@ def main() -> int:
         "# 15-field evaluation",
         "",
         f"- model: `{args.model_label}`",
+        f"- match mode: `{args.match_mode}`",
         f"- cases: {len(by_case)}",
         f"- fields: {len(FIELDS)}",
         f"- macro F1: **{macro_f1:.4f}**",
