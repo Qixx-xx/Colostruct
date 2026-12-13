@@ -42,8 +42,13 @@ export const L = {
   export_blocked_title: 'Export is blocked because:',
   blocker_module_failed: (m) => `Module "${m}" returned a service failure.`,
   blocker_has_block:
-    'Backend set has_block = true: no value-bearing field passed evidence validation.',
+    'Backend set has_block = true: a severe evidence/polarity conflict (or no verified evidence) remains.',
   flagged_does_not_block: 'Flagged fields do not block export by themselves.',
+  severe_conflict_title: '🚨 AI output contains a severe conflict and requires focused review',
+  severe_conflict_field: (label, key) =>
+    `${label} (${key}): the AI value contradicts the cited evidence (negation/polarity conflict).`,
+  severe_conflict_note:
+    'Export is blocked. Verify the source transcript and correct or reject this field before continuing.',
 
   // 上传了但后端没返回该模块（组员反馈第 3 条）
   warn_uploaded_but_not_processed: (list) =>
@@ -143,6 +148,10 @@ export const MSG_MAPPING = {
     'Value validation failed: The quote does not support the core word of the value.',
   '值校验失败：值中的数字与引用不一致':
     'Value validation failed: The number in the value does not match the quote.',
+  'AI生成结果存在严重冲突，需要重点关注：值与引用的否定/肯定极性相反':
+    'AI output has a severe conflict: the value contradicts the cited evidence polarity. Focused review required.',
+  'AI生成结果存在严重冲突，需要重点关注：相邻上下文与字段极性相反':
+    'AI output has a severe conflict: the adjacent context contradicts the field polarity. Focused review required.',
   '证据缺失：字段有值但未提供任何证据':
     'Evidence missing: Value provided but no evidence attached.',
   '值校验失败：值与引用的否定/肯定极性相反':

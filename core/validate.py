@@ -73,8 +73,10 @@ __all__ = [
     "OVERRIDE_EVIDENCE_MSG",
     "OVERRIDE_ORDER_MSG",
     "UNREFERENCED_CONFLICT_MSG",
+    "VALUE_CONTEXT_POLARITY_MSG",
     "VALUE_NUMBER_MSG",
     "VALUE_POLARITY_MSG",
+    "VALUE_POLARITY_SEVERE_MSG",
     "VALUE_SUPPORT_MSG",
     "NarrativeValidationError",
     "audit_extraction",
@@ -114,6 +116,16 @@ VALUE_NUMBER_MSG: Final[str] = "值校验失败：值中的数字与引用不一
 #: Message when field.value and the quote have opposite polarity.
 VALUE_POLARITY_MSG: Final[str] = "值校验失败：值与引用的否定/肯定极性相反"
 
+#: User-facing severity message when a polarity conflict is found.
+VALUE_POLARITY_SEVERE_MSG: Final[str] = (
+    "AI生成结果存在严重冲突，需要重点关注：值与引用的否定/肯定极性相反"
+)
+
+#: Message when a nearby continuation segment contradicts the field polarity.
+VALUE_CONTEXT_POLARITY_MSG: Final[str] = (
+    "AI生成结果存在严重冲突，需要重点关注：相邻上下文与字段极性相反"
+)
+
 #: Message when the quote does not support a core token in field.value.
 VALUE_SUPPORT_MSG: Final[str] = "值校验失败：引用未支持值中的核心词"
 
@@ -135,8 +147,10 @@ _AUDIT_OWNED_MESSAGES: Final[frozenset[str]] = frozenset(
         OVERRIDE_EVIDENCE_MSG,
         OVERRIDE_ORDER_MSG,
         UNREFERENCED_CONFLICT_MSG,
+        VALUE_CONTEXT_POLARITY_MSG,
         VALUE_NUMBER_MSG,
         VALUE_POLARITY_MSG,
+        VALUE_POLARITY_SEVERE_MSG,
         VALUE_SUPPORT_MSG,
     }
 )
@@ -320,6 +334,7 @@ _FIELD_CONFLICT_CUES: Final[dict[str, tuple[str, ...]]] = {
     "lymphatic_and_venous_invasion": (
         "lymphaticandvenousinvasion",
         "lymphovascularinvasion",
+        "lymphaticandvenous",
         "venousinvasion",
         "lymphaticinvasion",
     ),
@@ -759,6 +774,83 @@ def _unreferenced_conflicts(
     return issues
 
 
+def _field_local_polarity(text: str, field_name: str) -> int:
+    """Polarity near the field cue, not from unrelated clauses in the segment."""
+    normalised = _normalise_for_match(text)
+    cues = _FIELD_CONFLICT_CUES.get(field_name, ())
+    positions = [normalised.find(cue) for cue in cues]
+    positions = [position for position in positions if position >= 0]
+    if not positions:
+        return 0
+    position = max(positions)
+    # A short forward window catches "lymphatic invasion, present"; the
+    # backward window is deliberately avoided to reduce adjacent-field bleed.
+    window = normalised[position : position + 100]
+    return _polarity(window)
+
+
+def _last_cue_field(text: str) -> str | None:
+    """Return the field whose cue appears last in a segment."""
+    normalised = _normalise_for_match(text)
+    found: list[tuple[int, str]] = []
+    for field_name, cues in _FIELD_CONFLICT_CUES.items():
+        for cue in cues:
+            position = normalised.find(cue)
+            if position >= 0:
+                found.append((position, field_name))
+    return max(found)[1] if found else None
+
+
+def _adjacent_polarity_conflicts(
+    llm_result: ColoStructExtraction,
+    segment_index: dict[str, dict],
+) -> dict[str, list[str]]:
+    """Flag a field whose nearby continuation has the opposite polarity.
+
+    Some dictated reports split a sentence across ASR segments: the cited
+    segment names the finding, while the next segment carries the polarity
+    ("positive" after a margin sentence).  Only the field whose cue is last in
+    the segment may inherit that continuation, which prevents a shared
+    "positive" from being assigned to unrelated fields.
+    """
+    issues: dict[str, list[str]] = {}
+    ordered = sorted(
+        segment_index.items(),
+        key=lambda item: float(item[1].get("start") or 0.0),
+    )
+    for field_name, field in llm_result.fields.items():
+        value = field.value
+        if not value:
+            continue
+        value_polarity = _polarity(value)
+        if value_polarity == 0:
+            continue
+        cues = _FIELD_CONFLICT_CUES.get(field_name)
+        if not cues:
+            continue
+        for index, (_, segment) in enumerate(ordered[:-1]):
+            text = segment.get("text")
+            next_text = ordered[index + 1][1].get("text")
+            if not isinstance(text, str) or not isinstance(next_text, str):
+                continue
+            if _last_cue_field(text) != field_name:
+                continue
+            local_polarity = _field_local_polarity(text, field_name)
+            next_polarity = _polarity(next_text)
+            if local_polarity == 0 and next_polarity not in (0, value_polarity):
+                issues.setdefault(field_name, []).append(VALUE_CONTEXT_POLARITY_MSG)
+                break
+            if (
+                local_polarity == value_polarity
+                and next_polarity not in (0, value_polarity)
+                and _normalise_for_match(next_text).strip()
+                in {"positive", "negative", "present", "absent"}
+            ):
+                issues.setdefault(field_name, []).append(VALUE_CONTEXT_POLARITY_MSG)
+                break
+    return issues
+
+
 def _build_segment_index(clean_segments: list[dict]) -> dict[str, dict]:
     """Index clean segments by ``segment_id`` for O(1) evidence lookup.
 
@@ -1015,6 +1107,7 @@ def audit_extraction(
     value_fields = 0
     value_evidence_checked = 0
     value_evidence_matched = 0
+    polarity_conflict_fields: set[str] = set()
 
     for field_name, field in llm_result.fields.items():
         _reset_audit_messages(field)
@@ -1094,6 +1187,12 @@ def audit_extraction(
                         field,
                         support_reason or VALUE_SUPPORT_MSG,
                     )
+                    if support_reason == VALUE_POLARITY_MSG:
+                        polarity_conflict_fields.add(field_name)
+                        _append_validation_message(
+                            field,
+                            VALUE_POLARITY_SEVERE_MSG,
+                        )
                     logger.warning(
                         "Value support failed: field=%s segment_id=%s reason=%s",
                         field_name,
@@ -1145,22 +1244,46 @@ def audit_extraction(
             _append_validation_message(field, message)
         field.status = StatusEnum.FLAGGED
 
+    context_conflict_fields: set[str] = set()
+    context_issues = _adjacent_polarity_conflicts(llm_result, segment_index)
+    for field_name, messages in context_issues.items():
+        field = llm_result.fields.get(field_name)
+        if field is None:
+            continue
+        for message in messages:
+            _append_validation_message(field, message)
+        field.status = StatusEnum.FLAGGED
+        context_conflict_fields.add(field_name)
+
     severe_hallucination = value_fields > 0 and (
         value_evidence_checked == 0 or value_evidence_matched == 0
     )
-    llm_result.has_block = severe_hallucination
+    # A polarity conflict is a high-risk contradiction: keep the field flagged
+    # and block export until a human explicitly reviews it.
+    llm_result.has_block = (
+        severe_hallucination
+        or bool(polarity_conflict_fields)
+        or bool(context_conflict_fields)
+    )
+    if polarity_conflict_fields or context_conflict_fields:
+        logger.error(
+            "Blocking export: polarity conflicts directive=%s context=%s",
+            ",".join(sorted(polarity_conflict_fields)) or "-",
+            ",".join(sorted(context_conflict_fields)) or "-",
+        )
 
     flagged_count = sum(
         1 for field in llm_result.fields.values() if field.status is StatusEnum.FLAGGED
     )
     logger.info(
         "Audit complete: value_fields=%d verified_evidence=%d/%d "
-        "flagged=%d has_block=%s",
+        "flagged=%d has_block=%s polarity_conflicts=%s",
         value_fields,
         value_evidence_matched,
         value_evidence_checked,
         flagged_count,
-        severe_hallucination,
+        llm_result.has_block,
+        ",".join(sorted(polarity_conflict_fields)) or "-",
     )
     if severe_hallucination:
         logger.error(
