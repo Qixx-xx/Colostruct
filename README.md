@@ -1,4 +1,4 @@
-﻿# ColoStruct
+# ColoStruct
 
 **Local-first clinical audio → structured colorectal pathology draft.**
 
@@ -703,7 +703,7 @@ python -m pytest -q
 当前结果：
 
 ```text
-284 passed, 3 skipped
+290 passed, 3 skipped
 ```
 
 跳过项通常是需要真实模型/音频的可选测试。
