@@ -1,4 +1,4 @@
-/**
+﻿/**
  * selfcheck.mjs —— 迁移一致性自检
  *
  * 目的：证明 Vue 版的**数据与导出逻辑**和 Streamlit 版逐字符一致。
@@ -35,7 +35,7 @@ import {
 } from '../src/summary.js'
 import { resolveAudioUrl } from '../src/media.js'
 import { FIELD_LABELS, MSG_MAPPING, displayMessage } from '../src/labels.js'
-import demo from '../src/dev/demoPayload.json' with { type: 'json' }
+import demo from '../src/dev/demoPayload.baseline.json' with { type: 'json' }
 
 let passed = 0
 const failures = []

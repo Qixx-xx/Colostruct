@@ -1,0 +1,16 @@
+﻿field,value,status,evidence_segments,validation_msg,expected_ui
+tumour_site,Rectal,populated,seg-001,,ok
+operative_procedure,,absent,,,not mentioned
+tumour_dimension,30 mm,populated,seg-002,,ok
+tumour_perforation,present,flagged,seg-002,值校验失败：值与引用的否定/肯定极性相反；AI生成结果存在严重冲突，需要重点关注：值与引用的否定/肯定极性相反,severe banner
+relation_to_anterior_peritoneal_reflection,entirely above,flagged,,证据缺失：字段有值但未提供任何证据,flag warning
+plane_of_mesorectal_excision,complete,flagged,seg-999,证据匹配失败：转写文本中不存在该 segment_id,flag warning
+histological_tumour_type,adenocarcinoma,populated,seg-001,,ok
+histological_tumour_grade,moderately to poorly differentiated,populated,seg-001,,ok
+extent_of_invasion,invasion to muscularis propria,flagged,seg-003,值校验失败：引用未支持值中的核心词,flag warning
+lymphatic_and_venous_invasion,present,flagged,seg-003,证据匹配失败：LLM 不应生成 start/end 时间戳；证据匹配失败：原文片段中未找到该引用；时序异常：覆盖动作的证据无法定位；时序异常：覆盖动作的时间顺序错误,flag warning
+perineural_invasion,absent,flagged,seg-004,AI生成结果存在严重冲突，需要重点关注：相邻上下文与字段极性相反,severe banner
+lymph_node_status,2 out of 16,flagged,seg-006,值校验失败：值中的数字与引用不一致,flag warning
+tumour_deposits,absent,flagged,seg-006,未引用冲突：转写文本中存在与字段相关但未引用的陈述,flag warning
+proximal_and_distal_margins,proximal and distal margins negative,populated,seg-008,,ok
+circumferential_margin,positive,populated,seg-009,,ok

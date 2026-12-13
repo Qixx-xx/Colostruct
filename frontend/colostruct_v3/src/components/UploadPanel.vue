@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="upload-page">
     <h2 class="page-sub">{{ L.upload_sub }}</h2>
     <p class="caption">{{ L.upload_cap }}</p>
@@ -59,7 +59,7 @@
     -->
     <label class="dev-option">
       <input v-model="useDemoData" type="checkbox" />
-      ⚙️ (Dev) Use bundled demo data — no backend needed
+      ⚙️ (Dev) Use filtering demo data — no backend needed
     </label>
 
     <!-- common.py:95-96：没选文件时不显示按钮，改为一句提示 -->

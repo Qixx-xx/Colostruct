@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "selfcheck": "node scripts/selfcheck.mjs",
+    "selfcheck:filter-demo": "node scripts/filter-demo-check.mjs",
     "selfcheck:v2": "node scripts/summary-v2-render-check.mjs",
     "selfcheck:summary-gate": "node scripts/summary-quality-gate-render-check.mjs",
     "selfcheck:llm-eval": "node scripts/llm-evaluation-render-check.mjs"
