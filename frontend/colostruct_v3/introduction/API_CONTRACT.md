@@ -241,6 +241,13 @@ Diagnosis 中为 ABSENT 的事实），但只能用 `source_segment_ids` 追溯�
 > 浏览器把这种字符串当 URL 解析，请求必然 404，`<audio>` 就会「只显示时长、放不出声」。
 > 这就是组员反馈的第 4 条问题。
 
+> **2026-12-14 update:** macro/micro are no longer left with an empty
+> `audio_url`. `api.py::_run_transcription` now normalises the uploaded audio
+> to a persisted 16 kHz mono WAV under `storage/audio/<case>-<hash>/stitched.wav`
+> and returns `GET /storage/audio/<case>-<hash>/stitched.wav`. Diagnosis already
+> uses the same route. If persistence fails, ASR text still succeeds and
+> `audio_url` falls back to `""`.
+
 前端已经做了兼容（`frontend/colostruct_v3/src/media.js`）：**只要路径里含 `storage/`，
 就截取该段并拼成同源的 `/storage/...`**。所以后端只需要做一件事：
 

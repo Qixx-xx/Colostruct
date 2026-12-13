@@ -172,6 +172,36 @@ def _public_audio_url(request: Request, file_path: str) -> str:
     return f"{base}/storage/audio/{relative.as_posix()}"
 
 
+def _persist_transcription_audio(source: Path, case: str, input_hash: str) -> Path:
+    """Normalise macro/micro audio into a persisted, browser-playable WAV.
+
+    Diagnosis already persists its stitched timeline.  Macro/micro used to
+    return ``audio_url=""`` because the upload lived in the per-request temp
+    directory.  Persisting a normalised copy fixes playback without changing
+    the ASR text contract.
+    """
+    from core.audio_merge import merge_audio_segments
+    from core.pipeline import STORAGE_AUDIO_DIR
+
+    case_id = f"{case}-{input_hash[:12]}"
+    target_dir = Path(STORAGE_AUDIO_DIR) / case_id
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / "stitched.wav"
+    merge_audio_segments([str(source)], str(target))
+    return target
+
+
+def _audio_url_for_path(path: Path, request: Request | None) -> str:
+    """Return an absolute URL when a request exists, otherwise a relative one."""
+    if request is not None:
+        return _public_audio_url(request, str(path))
+    try:
+        relative = path.resolve().relative_to(_pipeline_audio_dir())
+    except (ValueError, OSError):
+        return ""
+    return f"/storage/audio/{relative.as_posix()}"
+
+
 def _save_upload(upload: UploadFile, directory: Path, stem: str) -> Path:
     """Write one UploadFile to disk and return its absolute path."""
     raw_name = upload.filename or ""
@@ -255,6 +285,7 @@ def _run_transcription(
     path: Path,
     case: str,
     *,
+    request: Request | None = None,
     trace: PipelineTrace | None = None,
 ) -> dict:
     """Speech-to-text only (macro / micro sections)."""
@@ -298,10 +329,21 @@ def _run_transcription(
         raise RuntimeError("ASR produced no usable speech")
 
     text = " ".join(str(segment.get("text", "")).strip() for segment in segments).strip()
+    try:
+        persisted_audio = _persist_transcription_audio(path, case, input_hash)
+        audio_url = _audio_url_for_path(persisted_audio, request)
+    except Exception as exc:  # playback is useful, not a reason to sink ASR
+        logger.warning(
+            "could not persist %s audio for playback: %s: %s",
+            case,
+            type(exc).__name__,
+            exc,
+        )
+        audio_url = ""
+
     data = {
-        # The upload lives in the per-request temp dir and is deleted afterwards,
-        # so there is no playable artifact to expose for macro/micro.
-        "audio_url": "",
+        # Persisted 16 kHz mono WAV; served by GET /storage/audio/...
+        "audio_url": audio_url,
         "clean_segments": segments,
         "text": text,
     }
@@ -639,7 +681,7 @@ def process_audio(
                         )
                     else:
                         response[case] = _run_transcription(
-                            engine, path, case, trace=trace
+                            engine, path, case, request=request, trace=trace
                         )
                 except Exception as exc:  # one bad module must not sink the rest
                     logger.exception("stage failed | case=%s", case)
