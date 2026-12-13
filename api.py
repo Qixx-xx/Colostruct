@@ -55,7 +55,6 @@ from pydantic import BaseModel, Field
 
 from core.ehr import EHRAdapter, EHRConfig, EHRNotConfigured
 from core.ehr.client import EHRClientError
-
 from core.tracing import (
     PipelineTrace,
     hash_file,
@@ -796,4 +795,3 @@ if __name__ == "__main__":
         os.environ.get("COLOSTRUCT_LLM_MODEL", "qwen3:8b"),
     )
     uvicorn.run(app, host=api_host, port=api_port)
-
