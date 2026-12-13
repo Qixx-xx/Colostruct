@@ -22,10 +22,12 @@ import { buildSegmentIndex } from './transcript.js'
 // 把纯函数再导出一次，组件统一从 store 取，少记一个路径
 export {
   buildSegmentIndex,
+  blockingFields,
   exportBlockers,
   hasBlockingError,
   hasServiceError,
   hydrateEvidence,
+  resolveExportBlockers,
   successTracks,
   timelineDuration,
 } from './transcript.js'
@@ -51,6 +53,16 @@ export const state = reactive({
   // 替代 session_state["input_macro_text"] / ["input_micro_text"]
   macroText: '',
   microText: '',
+
+  // Clinician acknowledgement of severe blocking conflicts. The original
+  // backend has_block stays untouched; this is only a reviewed release for
+  // the local export flow.
+  reviewAck: {
+    acknowledged: false,
+    fields: [],
+    note: '',
+    releasedAt: null,
+  },
 
   // 播放请求。
   // 每次点击「⏱ seg-xxx」或字段下方的「▶ seg-xxx」证据按钮都递增 seq，
@@ -122,6 +134,12 @@ export function clearHighlight() {
 // 把刚拿到的 payload 灌进全局状态，并初始化医生可编辑的文本框
 export function applyPayload(payload) {
   state.payload = payload
+  state.reviewAck = {
+    acknowledged: false,
+    fields: [],
+    note: '',
+    releasedAt: null,
+  }
 
   // upload_panel.py:138-145 —— 只有 diagnosis 成功时才有时间轴和字段索引
   if (payload.diagnosis?.status === 'success') {

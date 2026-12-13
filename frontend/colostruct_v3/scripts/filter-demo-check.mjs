@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict'
 import demo from '../src/dev/demoPayload.json' with { type: 'json' }
 import { displayMessage } from '../src/labels.js'
+import { blockingFields, exportBlockers, resolveExportBlockers } from '../src/transcript.js'
 
 const fields = demo.fields
 const statuses = Object.values(fields).map((f) => f.status)
@@ -23,6 +24,44 @@ const severe = Object.entries(fields)
   .filter(([, f]) => String(f.validation_msg || '').includes('严重冲突'))
   .map(([k]) => k)
 assert.deepEqual(severe.sort(), ['perineural_invasion', 'tumour_perforation'])
+
+const envelope = {
+  diagnosis: { status: 'success', data: demo },
+  macro: { status: 'not_uploaded', data: null },
+  micro: { status: 'not_uploaded', data: null },
+}
+const baseBlockers = exportBlockers(envelope)
+assert.equal(baseBlockers.blocked, true)
+assert.deepEqual(blockingFields(envelope).sort(), severe.sort())
+assert.equal(
+  resolveExportBlockers(envelope, { acknowledged: false, fields: [] }).blocked,
+  true,
+)
+assert.equal(
+  resolveExportBlockers(envelope, {
+    acknowledged: true,
+    fields: [severe[0]],
+  }).blocked,
+  true,
+)
+assert.equal(
+  resolveExportBlockers(envelope, {
+    acknowledged: true,
+    fields: severe,
+  }).blocked,
+  false,
+)
+const serviceFailure = {
+  ...envelope,
+  macro: { status: 'failed', data: null },
+}
+assert.equal(
+  resolveExportBlockers(serviceFailure, {
+    acknowledged: true,
+    fields: severe,
+  }).blocked,
+  true,
+)
 
 const allMessages = Object.values(fields)
   .map((f) => String(f.validation_msg || ''))

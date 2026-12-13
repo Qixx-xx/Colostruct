@@ -49,6 +49,22 @@ export const L = {
     `${label} (${key}): the AI value contradicts the cited evidence (negation/polarity conflict).`,
   severe_conflict_note:
     'Export is blocked. Verify the source transcript and correct or reject this field before continuing.',
+  review_release_title: 'Resolve blocking conflicts',
+  review_release_intro:
+    'The backend blocked export because of severe evidence conflicts. Review every field below against its cited evidence, then explicitly release export.',
+  review_release_field: (label, key) =>
+    `I reviewed ${label} (${key}) against the cited evidence.`,
+  review_release_note_label: 'Review note (optional)',
+  review_release_note_placeholder:
+    'e.g. corrected against transcript; accepted after checking source',
+  review_release_btn: 'Acknowledge and release export',
+  review_release_need_fields: 'Confirm every blocking field first.',
+  review_release_done:
+    'Export released after clinician acknowledgement. The backend has_block is still recorded as reviewed, not erased.',
+  review_release_fields: (names) => `Reviewed blocking fields: ${names}`,
+  export_blocked_direct:
+    'Export is blocked. Return to Review and acknowledge every blocking field.',
+  export_ack_note: (names) => `Clinician acknowledged blocking fields: ${names}`,
 
   // 上传了但后端没返回该模块（组员反馈第 3 条）
   warn_uploaded_but_not_processed: (list) =>

@@ -86,6 +86,45 @@ export function exportBlockers(payload) {
   }
 }
 
+// Fields a clinician must explicitly review before a has_block diagnosis can
+// be released. Prefer severe conflict fields; fall back to all flagged fields
+// when the backend blocked for a reason that has no "severe conflict" label.
+export function blockingFields(payload) {
+  const diag = payload?.diagnosis
+  if (diag?.status !== 'success') return []
+  const entries = Object.entries(diag.data?.fields || {})
+  const severe = entries
+    .filter(([, fd]) => String(fd?.validation_msg || '').includes('严重冲突'))
+    .map(([name]) => name)
+  if (severe.length) return severe
+  return entries.filter(([, fd]) => fd?.status === 'flagged').map(([name]) => name)
+}
+
+/**
+ * Apply a clinician review acknowledgement to the backend blocker.
+ *
+ * Important: this does NOT rewrite the AI values or remove the original
+ * backend `has_block` flag. It only decides whether the UI may proceed after
+ * every blocking field has been explicitly checked by a reviewer. Service
+ * failures (failed modules) are never releasable this way.
+ */
+export function resolveExportBlockers(payload, acknowledgement) {
+  const base = exportBlockers(payload)
+  if (!base.hasBlock || base.failedModules.length > 0) return base
+  if (!acknowledgement?.acknowledged) return base
+
+  const required = blockingFields(payload)
+  const reviewed = new Set(acknowledgement.fields || [])
+  if (required.some((name) => !reviewed.has(name))) return base
+
+  return {
+    ...base,
+    blocked: false,
+    hasBlock: false,
+    acknowledged: true,
+  }
+}
+
 // 只关心"能不能导出"的布尔版本
 export function hasBlockingError(payload) {
   return exportBlockers(payload).blocked

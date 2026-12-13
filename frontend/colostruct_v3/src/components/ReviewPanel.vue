@@ -16,7 +16,7 @@
       {{ L.warn_uploaded_but_not_processed(mismatch.join(', ')) }}
     </div>
 
-    <div v-if="severeConflicts.length" class="critical-box">
+    <div v-if="severeConflicts.length && !state.reviewAck.acknowledged" class="critical-box">
       <p class="critical-title">{{ L.severe_conflict_title }}</p>
       <ul>
         <li v-for="item in severeConflicts" :key="item.key">
@@ -24,6 +24,11 @@
         </li>
       </ul>
       <p class="critical-note">{{ L.severe_conflict_note }}</p>
+    </div>
+
+    <div v-if="state.reviewAck.acknowledged" class="release-done">
+      {{ L.review_release_done }}
+      <div class="release-done-fields">{{ L.review_release_fields(state.reviewAck.fields.join(', ')) }}</div>
     </div>
 
     <!-- review_panel.py:18 —— st.columns([4.5, 5.5]) -->
@@ -144,6 +149,32 @@
           <textarea v-else v-model="state.microText" class="big-text" rows="5" />
         </div>
 
+        <!--
+          has_block 是可复核的后端阻断，不是永久死锁。
+          医生必须逐项确认每个 severe conflict，系统才允许进入 Export；
+          服务失败（failedModules）不提供这条放行路径。
+        -->
+        <div
+          v-if="baseBlockers.hasBlock && !baseBlockers.failedModules.length && !state.reviewAck.acknowledged"
+          class="release-box"
+        >
+          <h3 class="release-title">{{ L.review_release_title }}</h3>
+          <p class="release-intro">{{ L.review_release_intro }}</p>
+          <label v-for="name in blockingFieldNames" :key="name" class="check-line release-check">
+            <input v-model="ackFields[name]" type="checkbox" />
+            {{ L.review_release_field(FIELD_LABELS[name] || name, name) }}
+          </label>
+          <label class="release-note-label">
+            {{ L.review_release_note_label }}
+            <textarea v-model="releaseNote" class="release-note" rows="2" :placeholder="L.review_release_note_placeholder" />
+          </label>
+          <button class="submit-btn release-btn" :disabled="!allBlockingReviewed" @click="releaseExport">
+            {{ L.review_release_btn }}
+          </button>
+          <p v-if="releaseError" class="error-box">{{ releaseError }}</p>
+          <p v-else-if="!allBlockingReviewed" class="caption">{{ L.review_release_need_fields }}</p>
+        </div>
+
         <!-- review_panel.py:104-119 —— 确认 + 导出 -->
         <h3 class="section-title">{{ L.confirm_title }}</h3>
         <label class="check-line">
@@ -177,16 +208,18 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { L, FIELD_LABELS } from '../labels.js'
 import { resolveAudioUrl } from '../media.js'
 import {
+  blockingFields,
   clearHighlight,
   exportBlockers,
   fileSelection,
   goto,
   hasServiceError,
   hydrateEvidence,
+  resolveExportBlockers,
   selectEvidence,
   selectSegment,
   state,
@@ -199,6 +232,9 @@ import FieldCard from './FieldCard.vue'
 const activeTab = ref(0)
 const confirm = ref(false)
 const confirmError = ref('')
+const ackFields = reactive({})
+const releaseNote = ref('')
+const releaseError = ref('')
 
 // review_panel.py:24-27
 const tracks = computed(() => successTracks(state.payload))
@@ -208,7 +244,19 @@ watch(tracks, () => {
   activeTab.value = 0
   confirm.value = false
   confirmError.value = ''
+  releaseNote.value = ''
+  releaseError.value = ''
+  for (const key of Object.keys(ackFields)) delete ackFields[key]
 })
+
+watch(
+  () => state.payload,
+  () => {
+    releaseNote.value = ''
+    releaseError.value = ''
+    for (const key of Object.keys(ackFields)) delete ackFields[key]
+  },
+)
 
 const currentTrack = computed(() => tracks.value[activeTab.value] || null)
 
@@ -278,9 +326,30 @@ const overrideMap = computed(() => {
 const macroStatus = computed(() => state.payload.macro.status)
 const microStatus = computed(() => state.payload.micro.status)
 
-// review_panel.py:106-109 —— 有服务错误，或者后端说 has_block，都不许导出
-const blockers = computed(() => exportBlockers(state.payload))
+// review_panel.py:106-109 —— 服务失败；以及尚未由医生确认的 has_block。
+const baseBlockers = computed(() => exportBlockers(state.payload))
+const blockers = computed(() => resolveExportBlockers(state.payload, state.reviewAck))
+const blockingFieldNames = computed(() => blockingFields(state.payload))
+const allBlockingReviewed = computed(
+  () =>
+    blockingFieldNames.value.length === 0 ||
+    blockingFieldNames.value.every((name) => Boolean(ackFields[name])),
+)
 const hasError = computed(() => blockers.value.blocked)
+
+function releaseExport() {
+  if (!allBlockingReviewed.value) {
+    releaseError.value = L.review_release_need_fields
+    return
+  }
+  state.reviewAck = {
+    acknowledged: true,
+    fields: [...blockingFieldNames.value],
+    note: releaseNote.value.trim(),
+    releasedAt: new Date().toISOString(),
+  }
+  releaseError.value = ''
+}
 
 // review_panel.py:112-119
 function tryExport() {
@@ -496,6 +565,81 @@ function backToUpload() {
   margin: 8px 0 0;
   font-size: 12px;
   color: #90a4ae;
+}
+
+.release-box {
+  margin: 12px 0 16px;
+  padding: 14px 16px;
+  background: #f3f8ff;
+  border: 1px solid #90caf9;
+  border-left: 5px solid #1565c0;
+  border-radius: 8px;
+}
+
+.release-title {
+  margin: 0 0 6px;
+  color: #0d47a1;
+  font-size: 15px;
+}
+
+.release-intro {
+  margin: 0 0 10px;
+  color: #37474f;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.release-check {
+  align-items: flex-start;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.release-note-label {
+  display: block;
+  margin: 8px 0;
+  color: #546e7a;
+  font-size: 12px;
+}
+
+.release-note {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 5px;
+  padding: 8px 10px;
+  border: 1px solid #b0bec5;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.release-btn {
+  margin-top: 6px;
+}
+
+.release-btn:disabled {
+  background: #b0bec5;
+  cursor: not-allowed;
+}
+
+.release-done {
+  margin: 0 0 16px;
+  padding: 12px 15px;
+  background: #e8f5e9;
+  border: 1px solid #a5d6a7;
+  border-left: 5px solid #2e7d32;
+  border-radius: 8px;
+  color: #1b5e20;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.release-done-fields {
+  margin-top: 5px;
+  color: #455a64;
+  font-size: 12px;
 }
 
 .critical-box {

@@ -5,6 +5,15 @@
   </div>
 
   <div v-else class="export-page">
+    <div v-if="blockers.blocked" class="warn-box">
+      <p>{{ L.export_blocked_direct }}</p>
+      <button class="btn" @click="goto('review')">{{ L.btn_return_edit }}</button>
+    </div>
+
+    <template v-else>
+    <p v-if="state.reviewAck.acknowledged" class="success-box">
+      {{ L.export_ack_note(state.reviewAck.fields.join(', ')) }}
+    </p>
     <!-- export_panel.py:23 —— st.columns([3, 7]) -->
     <div class="export-grid">
       <!-- 左栏：确认信息 + 下载 -->
@@ -45,14 +54,17 @@
     </section>
 
     <p class="info-box">{{ L.export_note }}</p>
+    </template>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
 import { L } from '../labels.js'
-import { goto, state } from '../store.js'
+import { goto, resolveExportBlockers, state } from '../store.js'
 import { buildMarkdown, buildPreviewHtml, downloadMarkdown } from '../export.js'
+
+const blockers = computed(() => resolveExportBlockers(state.payload, state.reviewAck))
 
 const markdown = computed(() =>
   state.payload ? buildMarkdown(state.payload, state.editedFields, state.macroText, state.microText) : '',
