@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import math
+import os
 import unittest
+from unittest.mock import patch
 
 from pydantic import ValidationError
 
@@ -23,7 +25,10 @@ def make_result(**overrides):
 
 class ASRConfigTests(unittest.TestCase):
     def test_defaults_are_the_confirmed_initial_values(self):
-        config = ASRConfig()
+        # ASRConfig intentionally reads ASR_DEVICE at construction time.
+        # Isolate this contract test from a developer's .env / shell profile.
+        with patch.dict(os.environ, {"ASR_DEVICE": ""}):
+            config = ASRConfig()
         self.assertEqual(
             config.model_dump(),
             {
