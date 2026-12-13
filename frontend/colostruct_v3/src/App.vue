@@ -33,6 +33,7 @@
     <UploadPanel v-if="state.page === 'upload'" />
     <ReviewPanel v-else-if="state.page === 'review'" />
     <ExportPanel v-else-if="state.page === 'export'" />
+    <EvaluationPanel v-else-if="state.page === 'evaluation'" />
   </div>
 </template>
 
@@ -44,11 +45,13 @@ import { state } from './store.js'
 import UploadPanel from './components/UploadPanel.vue'
 import ReviewPanel from './components/ReviewPanel.vue'
 import ExportPanel from './components/ExportPanel.vue'
+import EvaluationPanel from './components/EvaluationPanel.vue'
 
 const PAGES = [
   { key: 'upload', label: L.nav_upload },
   { key: 'review', label: L.nav_review },
   { key: 'export', label: L.nav_export },
+  { key: 'evaluation', label: '📊 Evaluation' },
 ]
 </script>
 

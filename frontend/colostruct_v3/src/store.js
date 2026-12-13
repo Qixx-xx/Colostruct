@@ -31,7 +31,13 @@ export {
 } from './transcript.js'
 
 export const state = reactive({
-  page: 'upload',       // app.py:7   当前页面：'upload' | 'review' | 'export'
+  // app.py:7 当前页面：'upload' | 'review' | 'export' | 'evaluation'
+  // Deep-link is used by the local evaluation demo (?page=evaluation).
+  page: ['upload', 'review', 'export', 'evaluation'].includes(
+    new URLSearchParams(window.location.search).get('page'),
+  )
+    ? new URLSearchParams(window.location.search).get('page')
+    : 'upload',
   highlightField: null, // app.py:8   被高亮的字段名（决定哪张卡片是 📍 蓝框）
   activeSegment: null,  // app.py:9   被选中的 segment_id
   processed: false,     // app.py:10  是否已经成功生成过报告

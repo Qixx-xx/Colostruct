@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ColoStruct A2 gold ASR case",
+  "type": "object",
+  "required": ["schema_version", "case_id", "audio", "models", "segments", "review"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "case_id": {"type": "string", "minLength": 1},
+    "source_stem": {"type": "string"},
+    "audio": {
+      "type": "object",
+      "required": ["file_name", "sha256", "duration_seconds", "language"],
+      "properties": {
+        "file_name": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "duration_seconds": {"type": "number", "exclusiveMinimum": 0},
+        "language": {"type": "string"}
+      }
+    },
+    "models": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["timed", "error", "role"],
+        "properties": {
+          "timed": {"type": "boolean"},
+          "error": {"type": ["string", "null"]},
+          "role": {"enum": ["alignment_reference", "consensus_text", "candidate"]}
+        }
+      }
+    },
+    "model_segments": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["start", "end", "text"],
+          "properties": {
+            "start": {"type": "number", "minimum": 0},
+            "end": {"type": "number"},
+            "text": {"type": "string"}
+          }
+        }
+      }
+    },
+    "expected_terms": {"type": "array", "items": {"type": "string"}},
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "index",
+          "start",
+          "end",
+          "status",
+          "draft_text",
+          "candidates",
+          "review",
+          "usable_for_metrics"
+        ],
+        "properties": {
+          "index": {"type": "integer", "minimum": 0},
+          "start": {"type": "number", "minimum": 0},
+          "end": {"type": "number"},
+          "status": {
+            "enum": ["agree", "majority", "disagree", "uncovered", "unverified"]
+          },
+          "agreement": {"type": "string"},
+          "reference_model": {"type": ["string", "null"]},
+          "reference_text": {"type": "string"},
+          "draft_text": {"type": "string"},
+          "candidates": {
+            "type": "object",
+            "additionalProperties": {"type": "string"}
+          },
+          "similarities": {
+            "type": "object",
+            "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}
+          },
+          "review": {
+            "type": "object",
+            "required": ["decision", "final_text", "reviewer", "reviewed_at", "notes"],
+            "properties": {
+              "decision": {"enum": ["pending", "accepted", "edited", "excluded"]},
+              "final_text": {"type": ["string", "null"]},
+              "reviewer": {"type": ["string", "null"]},
+              "reviewed_at": {"type": ["string", "null"]},
+              "notes": {"type": "string"}
+            }
+          },
+          "usable_for_metrics": {"type": "boolean"}
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "required": ["status", "reviewer", "reviewed_at"],
+      "properties": {
+        "status": {"enum": ["pending", "reviewed"]},
+        "reviewer": {"type": ["string", "null"]},
+        "reviewed_at": {"type": ["string", "null"]}
+      }
+    }
+  }
+}
