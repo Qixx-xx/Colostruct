@@ -842,6 +842,7 @@ cd frontend/colostruct_v3 && npm run selfcheck && npm run build
 |---|---|
 | [ASR 模型配置](docs/asr_model_profiles.md) | ASR 后端、模型与 GPU/CPU 配置 |
 | [ASR 调参路线](docs/asr_tuning_methods.md) | 答辩版：各方法结构、尝试顺序、区别与决策 |
+| [Validate 安全规则](docs/validation_safety_rules.md) | 证据/极性/覆盖限制，字段医学关系与防错设计 |
 | [ASR A/B](docs/asr_faster_whisper_ab.md) | faster-whisper 对照结果 |
 | [字段 F1（E2E）](docs/field_level_f1_e2e_2026-12-13.md) | 真实端到端 9 条评测 |
 | [字段 F1（gold）](docs/field_level_f1_promptfix_2026-12-13.md) | gold transcript 评测 |
